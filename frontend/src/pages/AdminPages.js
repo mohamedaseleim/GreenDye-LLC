@@ -28,7 +28,11 @@ import {
   InputLabel,
   CircularProgress,
   Checkbox,
-  FormControlLabel
+  FormControlLabel,
+  Tabs,
+  Tab,
+  ToggleButton,
+  ToggleButtonGroup
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -61,6 +65,8 @@ const AdminPages = () => {
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedPage, setSelectedPage] = useState(null);
+  const [activeLanguage, setActiveLanguage] = useState('en');
+  const [editorMode, setEditorMode] = useState('visual');
   const [formData, setFormData] = useState({
     slug: '',
     title: { en: '', ar: '', fr: '' },
@@ -112,8 +118,8 @@ const AdminPages = () => {
         if (!file) return;
 
         const formData = new FormData();
+        formData.append('category', 'page');
         formData.append('files', file);
-        formData.append('category', 'pages');
 
         try {
           const response = await apiClient.post('/admin/cms/media/upload', formData);
