@@ -42,6 +42,7 @@ import {
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import ReactQuill from 'react-quill';
+import DOMPurify from 'dompurify';
 import 'react-quill/dist/quill.snow.css';
 import adminService from '../services/adminService';
 import { useAuth } from '../contexts/AuthContext';
@@ -58,6 +59,53 @@ const QUILL_FORMATS = [
   'blockquote', 'code-block'
 ];
 
+const QUILL_UNSUPPORTED_TAGS = [
+  'form',
+  'label',
+  'input',
+  'textarea',
+  'select',
+  'option',
+  'button',
+  'fieldset',
+  'legend',
+  'iframe',
+  'object',
+  'embed',
+  'details',
+  'summary'
+];
+
+const getUnsupportedVisualTags = (html) => {
+  if (!html || typeof html !== 'string') {
+    return [];
+  }
+
+  const parsedDocument = new DOMParser().parseFromString(
+    html,
+    'text/html'
+  );
+
+  return QUILL_UNSUPPORTED_TAGS.filter((tag) =>
+    parsedDocument.body.querySelector(tag)
+  );
+};
+
+const sanitizePreviewHtml = (html) =>
+  DOMPurify.sanitize(html || '', {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: [
+      'script',
+      'object',
+      'embed',
+      'base',
+      'meta'
+    ],
+    FORBID_ATTR: [
+      'srcdoc'
+    ]
+  });
+
 const AdminPages = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -67,6 +115,7 @@ const AdminPages = () => {
   const [selectedPage, setSelectedPage] = useState(null);
   const [activeLanguage, setActiveLanguage] = useState('en');
   const [editorMode, setEditorMode] = useState('visual');
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [formData, setFormData] = useState({
     slug: '',
     title: { en: '', ar: '', fr: '' },
@@ -241,6 +290,31 @@ const AdminPages = () => {
   const handleCloseDialog = () => {
     setOpenDialog(false);
     setSelectedPage(null);
+  };
+
+  const handleEditorModeChange = (nextMode) => {
+    if (!nextMode || nextMode === editorMode) {
+      return;
+    }
+
+    if (nextMode === 'visual') {
+      const currentHtml =
+        formData.content?.[activeLanguage] || '';
+
+      const unsupportedTags =
+        getUnsupportedVisualTags(currentHtml);
+
+      if (unsupportedTags.length > 0) {
+        toast.warning(
+          `Visual mode cannot preserve these HTML elements: ${
+            unsupportedTags.join(', ')
+          }. Continue editing in HTML mode or use Preview.`
+        );
+        return;
+      }
+    }
+
+    setEditorMode(nextMode);
   };
 
   const handleInputChange = (field, value, lang = null) => {
@@ -511,9 +585,7 @@ const AdminPages = () => {
                   exclusive
                   size="small"
                   onChange={(event, value) => {
-                    if (value) {
-                      setEditorMode(value);
-                    }
+                    handleEditorModeChange(value);
                   }}
                 >
                   <ToggleButton value="visual">
@@ -524,6 +596,15 @@ const AdminPages = () => {
                     HTML
                   </ToggleButton>
                 </ToggleButtonGroup>
+
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setPreviewOpen(true)}
+                  sx={{ ml: 1 }}
+                >
+                  Preview
+                </Button>
               </Box>
             </Grid>
 
@@ -738,6 +819,45 @@ const AdminPages = () => {
 
           </Grid>
 </DialogContent>
+
+        <Dialog
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          maxWidth="lg"
+          fullWidth
+        >
+          <DialogTitle>
+            Content Preview — {activeLanguage.toUpperCase()}
+          </DialogTitle>
+
+          <DialogContent dividers>
+            <Box
+              component="iframe"
+              title={`Page content preview ${activeLanguage}`}
+              sandbox=""
+              srcDoc={sanitizePreviewHtml(
+                formData.content?.[activeLanguage] || ''
+              )}
+              sx={{
+                display: 'block',
+                width: '100%',
+                minHeight: {
+                  xs: '60vh',
+                  md: '70vh'
+                },
+                border: 0,
+                backgroundColor: '#fff'
+              }}
+            />
+          </DialogContent>
+
+          <DialogActions>
+            <Button onClick={() => setPreviewOpen(false)}>
+              Close Preview
+            </Button>
+          </DialogActions>
+        </Dialog>
+
         <DialogActions>
           <Button onClick={handleCloseDialog}>Cancel</Button>
           <Button onClick={handleSubmit} variant="contained">

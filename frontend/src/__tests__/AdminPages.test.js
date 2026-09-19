@@ -9,15 +9,27 @@ jest.mock('../services/adminService');
 
 // Mock react-quill
 jest.mock('react-quill', () => {
-  return function ReactQuill({ value, onChange }) {
+  const React = require('react');
+
+  return React.forwardRef(function MockReactQuill(
+    { value, onChange },
+    ref
+  ) {
+    React.useImperativeHandle(ref, () => ({
+      getEditor: () => ({
+        getSelection: () => ({ index: 0 }),
+        insertEmbed: jest.fn()
+      })
+    }));
+
     return (
       <textarea
         data-testid="react-quill"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(event) => onChange(event.target.value)}
       />
     );
-  };
+  });
 });
 
 // Mock contexts
@@ -92,10 +104,40 @@ describe('AdminPages Component with HTML Support', () => {
       expect(screen.getByText('Create New Page')).toBeInTheDocument();
     });
 
-    // Check for content labels indicating ReactQuill editors
-    expect(screen.getByText('Content (EN)')).toBeInTheDocument();
-    expect(screen.getByText('Content (AR)')).toBeInTheDocument();
-    expect(screen.getByText('Content (FR)')).toBeInTheDocument();
+    // English is the initially active language tab.
+    expect(
+      screen.getByText('English Content')
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getAllByTestId('react-quill')
+    ).toHaveLength(1);
+
+    // Switch to Arabic and verify its editor.
+    fireEvent.click(screen.getByRole('tab', { name: 'العربية' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Arabic Content')
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getAllByTestId('react-quill')
+    ).toHaveLength(1);
+
+    // Switch to French and verify its editor.
+    fireEvent.click(screen.getByRole('tab', { name: 'Français' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('French Content')
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getAllByTestId('react-quill')
+    ).toHaveLength(1);
   });
 
   it('handles HTML content in form data', async () => {
@@ -293,7 +335,7 @@ describe('AdminPages Component with HTML Support', () => {
     });
 
     // Verify the editor is rendered (toolbar with image button would be available in real implementation)
-    expect(screen.getByText('Content (EN)')).toBeInTheDocument();
+    expect(screen.getByText('English Content')).toBeInTheDocument();
     
     // Clean up
     delete global.fetch;
