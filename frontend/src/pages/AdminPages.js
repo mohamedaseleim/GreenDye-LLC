@@ -106,6 +106,10 @@ const sanitizePreviewHtml = (html) =>
     ]
   });
 
+
+const getPublishBlockingTags = (html) =>
+  getUnsupportedVisualTags(html);
+
 const AdminPages = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -335,6 +339,38 @@ const AdminPages = () => {
   };
 
   const handleSubmit = async () => {
+    const blockingTagsByLanguage = {};
+
+    ['en', 'ar', 'fr'].forEach((language) => {
+      const html = formData.content?.[language] || '';
+      const blockingTags = getPublishBlockingTags(html);
+
+      if (blockingTags.length > 0) {
+        blockingTagsByLanguage[language] = blockingTags;
+      }
+    });
+
+    const affectedLanguages =
+      Object.keys(blockingTagsByLanguage);
+
+    if (affectedLanguages.length > 0) {
+      const details = affectedLanguages
+        .map((language) => (
+          `${language.toUpperCase()}: ${
+            blockingTagsByLanguage[language].join(', ')
+          }`
+        ))
+        .join(' | ');
+
+      toast.error(
+        `The page was not saved to prevent HTML content loss. ` +
+        `Unsupported elements: ${details}. ` +
+        `Use a trusted GreenDye component for interactive forms.`
+      );
+
+      return;
+    }
+
     try {
       if (selectedPage) {
         await adminService.updatePage(selectedPage._id, formData);
