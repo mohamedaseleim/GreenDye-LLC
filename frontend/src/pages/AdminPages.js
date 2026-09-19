@@ -58,24 +58,6 @@ const QUILL_FORMATS = [
   'blockquote', 'code-block'
 ];
 
-const PAGE_LANGUAGES = [
-  {
-    code: 'en',
-    label: 'English',
-    direction: 'ltr'
-  },
-  {
-    code: 'ar',
-    label: 'العربية',
-    direction: 'rtl'
-  },
-  {
-    code: 'fr',
-    label: 'Français',
-    direction: 'ltr'
-  }
-];
-
 const AdminPages = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
