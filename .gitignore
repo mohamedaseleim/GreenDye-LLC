@@ -63,3 +63,21 @@ backend/.env.production
 frontend/.env.production
 deployment/secrets/
 backend/private_uploads/
+
+# Environment files and local secret backups
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local code backup files
+*.bak
+*.bak-*
+*.backup
+*.backup-*
+*.bak-email-verification
+
+# Local maintenance scripts
+backend/fix-backend.js
+frontend/fix-routes.js

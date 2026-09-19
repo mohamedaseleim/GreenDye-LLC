@@ -214,5 +214,16 @@
   "media": "الوسائط",
   "emailMarketing": "التسويق بالبريد",
   "backup": "النسخ الاحتياطي",
-  "serviceEngagement": "تكليف الخدمة"
+  "serviceEngagement": "تكليف الخدمة",
+  "loginSuccessful": "تم تسجيل الدخول بنجاح.",
+  "loginFailed": "تعذر تسجيل الدخول. يرجى التحقق من بيانات الدخول.",
+  "signingIn": "جارٍ تسجيل الدخول...",
+  "emailVerificationRequired": "يلزم تأكيد البريد الإلكتروني",
+  "emailNotVerified": "لم يتم تأكيد عنوان بريدك الإلكتروني. تحقق من صندوق الوارد أو اطلب رسالة تأكيد جديدة.",
+  "emailAddress": "عنوان البريد الإلكتروني",
+  "emailRequired": "يرجى إدخال عنوان البريد الإلكتروني.",
+  "resendVerificationEmail": "إعادة إرسال رسالة التأكيد",
+  "resendingVerificationEmail": "جارٍ الإرسال...",
+  "resendVerificationSuccess": "إذا كان هناك حساب مؤهل، فقد تم إرسال رسالة تأكيد إلى البريد الإلكتروني.",
+  "resendVerificationError": "تعذر إرسال رسالة التأكيد. يرجى المحاولة مرة أخرى لاحقاً."
 }

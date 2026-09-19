@@ -214,5 +214,16 @@
   "media": "Médias",
   "emailMarketing": "Marketing par courriel",
   "backup": "Sauvegarde",
-  "serviceEngagement": "Mission de service"
+  "serviceEngagement": "Mission de service",
+  "loginSuccessful": "Connexion réussie.",
+  "loginFailed": "La connexion a échoué. Veuillez vérifier vos identifiants.",
+  "signingIn": "Connexion en cours...",
+  "emailVerificationRequired": "Vérification de l’adresse e-mail requise",
+  "emailNotVerified": "Votre adresse e-mail n’a pas encore été vérifiée. Consultez votre boîte de réception ou demandez un nouvel e-mail de vérification.",
+  "emailAddress": "Adresse e-mail",
+  "emailRequired": "Veuillez saisir votre adresse e-mail.",
+  "resendVerificationEmail": "Renvoyer l’e-mail de vérification",
+  "resendingVerificationEmail": "Envoi en cours...",
+  "resendVerificationSuccess": "Si un compte éligible existe, un e-mail de vérification a été envoyé.",
+  "resendVerificationError": "L’e-mail de vérification n’a pas pu être envoyé. Veuillez réessayer plus tard."
 }

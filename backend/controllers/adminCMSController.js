@@ -5,6 +5,132 @@ const AuditTrail = require('../models/AuditTrail');
 const path = require('path');
 const fs = require('fs').promises;
 const mongoSanitize = require('mongo-sanitize');
+const sanitizeHtml = require('sanitize-html');
+
+const PAGE_ALLOWED_FIELDS = [
+  'slug',
+  'title',
+  'content',
+  'metaDescription',
+  'metaKeywords',
+  'status',
+  'template',
+  'sections',
+  'seo',
+  'isActive',
+  'showInHeader',
+  'showInFooter',
+  'menuOrder'
+];
+
+const HTML_SANITIZE_OPTIONS = {
+  allowedTags: [
+    'p', 'br', 'hr',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'strong', 'b', 'em', 'i', 'u', 's', 'blockquote',
+    'ul', 'ol', 'li',
+    'a',
+    'img',
+    'figure', 'figcaption',
+    'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+    'pre', 'code',
+    'div', 'span',
+    'video', 'audio', 'source'
+  ],
+  allowedAttributes: {
+    '*': ['class', 'dir', 'lang'],
+    a: ['href', 'title', 'target', 'rel'],
+    img: [
+      'src', 'alt', 'title', 'width', 'height',
+      'loading', 'decoding'
+    ],
+    table: ['summary'],
+    th: ['colspan', 'rowspan', 'scope'],
+    td: ['colspan', 'rowspan'],
+    video: [
+      'src', 'controls', 'poster', 'preload',
+      'width', 'height', 'muted', 'loop'
+    ],
+    audio: ['src', 'controls', 'preload', 'muted', 'loop'],
+    source: ['src', 'type']
+  },
+  allowedClasses: {
+    '*': [
+      'ql-align-*',
+      'ql-direction-*',
+      'ql-indent-*',
+      'ql-size-*',
+      'ql-font-*'
+    ]
+  },
+  allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+  allowedSchemesByTag: {
+    img: ['http', 'https', 'data'],
+    video: ['http', 'https'],
+    audio: ['http', 'https'],
+    source: ['http', 'https']
+  },
+  allowProtocolRelative: false,
+  enforceHtmlBoundary: true,
+  transformTags: {
+    a: (tagName, attribs) => {
+      const cleanAttributes = { ...attribs };
+
+      if (cleanAttributes.target === '_blank') {
+        cleanAttributes.rel = 'noopener noreferrer';
+      }
+
+      return {
+        tagName,
+        attribs: cleanAttributes
+      };
+    },
+    img: (tagName, attribs) => ({
+      tagName,
+      attribs: {
+        loading: 'lazy',
+        decoding: 'async',
+        ...attribs
+      }
+    })
+  }
+};
+
+const sanitizeLocalizedHtml = (value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+
+  const sanitized = {};
+
+  ['en', 'ar', 'fr'].forEach((language) => {
+    if (typeof value[language] === 'string') {
+      sanitized[language] = sanitizeHtml(
+        value[language],
+        HTML_SANITIZE_OPTIONS
+      );
+    }
+  });
+
+  return sanitized;
+};
+
+const buildSafePagePayload = (requestBody) => {
+  const mongoSafeBody = mongoSanitize(requestBody || {});
+  const safePayload = {};
+
+  PAGE_ALLOWED_FIELDS.forEach((field) => {
+    if (Object.prototype.hasOwnProperty.call(mongoSafeBody, field)) {
+      safePayload[field] = mongoSafeBody[field];
+    }
+  });
+
+  if (Object.prototype.hasOwnProperty.call(safePayload, 'content')) {
+    safePayload.content = sanitizeLocalizedHtml(safePayload.content);
+  }
+
+  return safePayload;
+};
 
 // ========== PAGE MANAGEMENT ==========
 
@@ -74,9 +200,8 @@ exports.getPage = async (req, res, next) => {
 // @access  Private/Admin
 exports.createPage = async (req, res, next) => {
   try {
-    const sanitizedBody = mongoSanitize(req.body);
     const pageData = {
-      ...sanitizedBody,
+      ...buildSafePagePayload(req.body),
       author: req.user.id,
       lastEditedBy: req.user.id
     };
@@ -117,14 +242,10 @@ exports.updatePage = async (req, res, next) => {
       });
     }
 
-    // Sanitize input to prevent MongoDB injection
-    const sanitizedBody = mongoSanitize(req.body);
+    const safePageData = buildSafePagePayload(req.body);
 
-    // Update fields
-    Object.keys(sanitizedBody).forEach(key => {
-      if (key !== '_id' && key !== 'author') {
-        page[key] = sanitizedBody[key];
-      }
+    Object.entries(safePageData).forEach(([key, value]) => {
+      page[key] = value;
     });
 
     page.lastEditedBy = req.user.id;

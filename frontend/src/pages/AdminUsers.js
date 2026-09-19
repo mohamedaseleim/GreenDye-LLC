@@ -42,6 +42,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
+import {
+  ALL_USER_ROLE_OPTIONS,
+  getAssignableRoleOptions,
+  getUserRoleColor,
+  getUserRoleLabel
+} from '../config/userRoles';
 
 const AdminUsers = () => {
   const { user } = useAuth();
@@ -211,15 +217,6 @@ const AdminUsers = () => {
     }
   };
 
-  const getRoleColor = (role) => {
-    const colors = {
-      admin: 'error',
-      trainer: 'warning',
-      student: 'info'
-    };
-    return colors[role] || 'default';
-  };
-
   const getStatusColor = (status) => {
     const colors = {
       active: 'success',
@@ -264,9 +261,11 @@ const AdminUsers = () => {
                 onChange={(e) => handleFilterChange('role', e.target.value)}
               >
                 <MenuItem value="">All Roles</MenuItem>
-                <MenuItem value="student">Student</MenuItem>
-                <MenuItem value="trainer">Trainer</MenuItem>
-                <MenuItem value="admin">Admin</MenuItem>
+                {ALL_USER_ROLE_OPTIONS.map(option => (
+                  <MenuItem key={option.value} value={option.value}>
+                    {option.label}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
           </Grid>
@@ -367,7 +366,11 @@ const AdminUsers = () => {
                 <TableCell>{userData.name}</TableCell>
                 <TableCell>{userData.email}</TableCell>
                 <TableCell>
-                  <Chip label={userData.role} color={getRoleColor(userData.role)} size="small" />
+                  <Chip
+                    label={getUserRoleLabel(userData.role)}
+                    color={getUserRoleColor(userData.role)}
+                    size="small"
+                  />
                 </TableCell>
                 <TableCell>
                   <Chip label={userData.status} color={getStatusColor(userData.status)} size="small" />
@@ -457,6 +460,7 @@ const AdminUsers = () => {
       <EditUserDialog
         open={editDialog.open}
         user={editDialog.user}
+        currentUser={user}
         onClose={() => setEditDialog({ open: false, user: null })}
         onSave={handleUpdateUser}
       />
@@ -504,11 +508,19 @@ const AdminUsers = () => {
 };
 
 // Edit User Dialog Component
-const EditUserDialog = ({ open, user, onClose, onSave }) => {
+const EditUserDialog = ({
+  open,
+  user,
+  currentUser,
+  onClose,
+  onSave
+}) => {
+  const assignableRoleOptions =
+    getAssignableRoleOptions(currentUser);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    role: 'student',
+    role: 'individual_client',
     status: 'active',
     isActive: true
   });
@@ -518,7 +530,7 @@ const EditUserDialog = ({ open, user, onClose, onSave }) => {
       setFormData({
         name: user.name || '',
         email: user.email || '',
-        role: user.role || 'student',
+        role: user.role || 'individual_client',
         status: user.status || 'active',
         isActive: user.isActive !== undefined ? user.isActive : true
       });
@@ -555,9 +567,11 @@ const EditUserDialog = ({ open, user, onClose, onSave }) => {
               label="Role"
               onChange={(e) => setFormData({ ...formData, role: e.target.value })}
             >
-              <MenuItem value="student">Student</MenuItem>
-              <MenuItem value="trainer">Trainer</MenuItem>
-              <MenuItem value="admin">Admin</MenuItem>
+              {assignableRoleOptions.map(option => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
           <FormControl fullWidth sx={{ mb: 2 }}>
@@ -589,8 +603,8 @@ const ResetPasswordDialog = ({ open, onClose, onReset }) => {
   const [newPassword, setNewPassword] = useState('');
 
   const handleSubmit = () => {
-    if (newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters');
+    if (newPassword.length < 10) {
+      toast.error('Password must be at least 10 characters');
       return;
     }
     onReset(newPassword);
@@ -608,7 +622,7 @@ const ResetPasswordDialog = ({ open, onClose, onReset }) => {
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           sx={{ mt: 2 }}
-          helperText="Minimum 6 characters"
+          helperText="Minimum 10 characters"
         />
       </DialogContent>
       <DialogActions>
@@ -658,8 +672,7 @@ const ActivityDialog = ({ open, activities, onClose }) => {
 // Bulk Action Dialog Component
 const BulkActionDialog = ({ open, action, count, onClose, onConfirm }) => {
   const [bulkData, setBulkData] = useState({
-    status: 'active',
-    role: 'student'
+    status: 'active'
   });
 
   const handleConfirm = () => {

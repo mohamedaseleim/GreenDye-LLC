@@ -130,6 +130,19 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    // Require email verification before allowing sign in
+    if (!user.isVerified) {
+      return res.status(403).json({
+        success: false,
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Your email address has not been verified.',
+        data: {
+          email: user.email,
+          canResendVerification: true
+        }
+      });
+    }
+
     // Update last login
     user.lastLogin = Date.now();
     await user.save();

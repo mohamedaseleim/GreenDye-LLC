@@ -1,5 +1,6 @@
 import { reportError } from '../services/errorReporter';
 import React, { useState, useEffect } from 'react';
+import DOMPurify from 'dompurify';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Container,
@@ -11,6 +12,23 @@ import {
 import { useLanguage } from '../contexts/LanguageContext';
 import apiClient from '../services/apiClient';
 import { toast } from 'react-toastify';
+
+const sanitizePageContent = (content) => (
+  DOMPurify.sanitize(content || '', {
+    USE_PROFILES: { html: true },
+    ADD_TAGS: ['video', 'audio', 'source'],
+    ADD_ATTR: [
+      'controls',
+      'poster',
+      'preload',
+      'muted',
+      'loop',
+      'playsinline',
+      'loading',
+      'decoding'
+    ]
+  })
+);
 
 const DynamicPage = () => {
   const { slug } = useParams();
@@ -122,7 +140,7 @@ const DynamicPage = () => {
                 </Typography>
               )}
             </Box>
-            <Box dangerouslySetInnerHTML={{ __html: content }} />
+            <Box dangerouslySetInnerHTML={{ __html: sanitizePageContent(content) }} />
           </Box>
         );
 
@@ -132,7 +150,7 @@ const DynamicPage = () => {
             <Typography variant="h3" component="h1" gutterBottom color="primary">
               {title}
             </Typography>
-            <Box sx={{ mt: 3 }} dangerouslySetInnerHTML={{ __html: content }} />
+            <Box sx={{ mt: 3 }} dangerouslySetInnerHTML={{ __html: sanitizePageContent(content) }} />
           </Box>
         );
 
@@ -142,7 +160,7 @@ const DynamicPage = () => {
             <Typography variant="h4" component="h1" gutterBottom color="primary">
               {title}
             </Typography>
-            <Box sx={{ mt: 3 }} dangerouslySetInnerHTML={{ __html: content }} />
+            <Box sx={{ mt: 3 }} dangerouslySetInnerHTML={{ __html: sanitizePageContent(content) }} />
           </Paper>
         );
 
@@ -152,7 +170,7 @@ const DynamicPage = () => {
             <Typography variant="h3" component="h1" gutterBottom color="primary">
               {title}
             </Typography>
-            <Box sx={{ mt: 3 }} dangerouslySetInnerHTML={{ __html: content }} />
+            <Box sx={{ mt: 3 }} dangerouslySetInnerHTML={{ __html: sanitizePageContent(content) }} />
           </Box>
         );
 
@@ -170,7 +188,7 @@ const DynamicPage = () => {
                 '& p': { mb: 2, lineHeight: 1.7 },
                 '& ul, & ol': { mb: 2, pl: 3 }
               }} 
-              dangerouslySetInnerHTML={{ __html: content }} 
+              dangerouslySetInnerHTML={{ __html: sanitizePageContent(content) }}
             />
           </Paper>
         );
@@ -190,7 +208,7 @@ const DynamicPage = () => {
                 '& ul, & ol': { mb: 2, pl: 3 },
                 '& img': { maxWidth: '100%', height: 'auto' }
               }} 
-              dangerouslySetInnerHTML={{ __html: content }} 
+              dangerouslySetInnerHTML={{ __html: sanitizePageContent(content) }}
             />
           </Box>
         );

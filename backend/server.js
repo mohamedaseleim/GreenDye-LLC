@@ -1,6 +1,27 @@
 const express=require('express'); const dotenv=require('dotenv'); const cors=require('cors'); const helmet=require('helmet'); const mongoSanitize=require('express-mongo-sanitize'); const rateLimit=require('express-rate-limit'); const hpp=require('hpp'); const compression=require('compression'); const morgan=require('morgan'); const path=require('path');
 const {assertRequiredMigrations}=require('./utils/migrationGuard'); const languageMiddleware=require('./middleware/language'); const connectDB=require('./config/database'); const validateEnv=require('./config/validateEnv'); const errorHandler=require('./middleware/errorHandler'); const requestId=require('./middleware/requestId'); const {checkIPBlacklist}=require('./middleware/security'); const logger=require('./utils/logger'); const mongoose=require('mongoose');
 dotenv.config(); validateEnv(); const app=express(); app.set('trust proxy',1); app.use(requestId); app.use(languageMiddleware); app.use(helmet({crossOriginResourcePolicy:{policy:'same-site'},contentSecurityPolicy:{directives:{defaultSrc:["'none'"],frameAncestors:["'none'"],baseUri:["'none'"],formAction:["'self'"]}}})); app.use(express.json({limit:'10mb'})); app.use(express.urlencoded({extended:true,limit:'10mb'})); app.use(cors({origin:process.env.FRONTEND_URL||'http://localhost:3000',credentials:true})); app.use(mongoSanitize()); app.use('/api/',rateLimit({windowMs:Number(process.env.RATE_LIMIT_WINDOW_MS)||900000,max:Number(process.env.RATE_LIMIT_MAX_REQUESTS)||100,standardHeaders:true,legacyHeaders:false})); app.use(hpp()); app.use(compression()); if(process.env.NODE_ENV==='development')app.use(morgan('dev')); app.use(checkIPBlacklist); app.use('/public-uploads',express.static(path.join(__dirname,'public_uploads'),{dotfiles:'deny',index:false,fallthrough:false,maxAge:'1h'}));
+
+// Public files used by CMS pages only.
+app.use(
+  '/uploads/page',
+  express.static(
+    path.join(__dirname, 'uploads', 'page'),
+    {
+      dotfiles: 'deny',
+      index: false,
+      fallthrough: false,
+      maxAge: '1h',
+      setHeaders: (res) => {
+        res.setHeader(
+          'X-Content-Type-Options',
+          'nosniff'
+        );
+      }
+    }
+  )
+);
+
 app.use('/api/consulting-enhancements',require('./routes/consultingEnhancementsRoutes')); app.use('/api/project-files',require('./routes/projectDocumentRoutes')); app.use('/api/consulting-operations',require('./routes/consultingOperationsRoutes')); app.use('/api/auth',require('./routes/authRoutes')); app.use('/api/contact',require('./routes/contactRoutes')); app.use('/api/users',require('./routes/userRoutes')); app.use('/api/consulting',require('./routes/consultationRoutes')); app.use('/api/certificates',require('./routes/certificateRoutes')); app.use('/api/trainers',require('./routes/trainerRoutes')); app.use('/api/admin/trainers',require('./routes/adminTrainerRoutes')); app.use('/api/admin/backup',require('./routes/backupRoutes')); app.use('/api/admin/security',require('./routes/adminSecurityRoutes')); app.use('/api/admin/email-marketing',require('./routes/adminEmailMarketingRoutes')); app.use('/api/admin/payments',require('./routes/adminPaymentRoutes')); app.use('/api/admin/content-settings',require('./routes/contentSettingsRoutes')); app.use('/api/admin/cms',require('./routes/adminCMSRoutes')); app.use('/api/admin/certificates',require('./routes/adminCertificateRoutes')); app.use('/api/verify',require('./routes/verifyRoutes')); app.use('/api/notifications',require('./routes/notificationRoutes')); app.use('/api/pages',require('./routes/pageRoutes')); app.use('/api/announcements',require('./routes/announcementRoutes')); app.use('/api/settings',require('./routes/systemSettingsRoutes'));
 app.get('/api/health',(req,res)=>res.json({success:true,status:'alive',timestamp:new Date().toISOString()})); const readiness=require('./utils/readiness');readiness.refresh();setInterval(()=>readiness.refresh().catch(error=>logger.warn('readiness.refresh.failed',{message:error.message})),60000).unref();
 app.get('/api/ready',(req,res)=>{const database=mongoose.connection.readyState===1,{storage,tools,scanner,checkedAt}=readiness.state,ready=database&&storage&&tools&&scanner;res.status(ready?200:503).json({success:ready,status:ready?'ready':'not_ready',checks:{database,storage,tools,scanner},checkedAt,timestamp:new Date().toISOString()})});

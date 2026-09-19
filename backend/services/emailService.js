@@ -41,7 +41,7 @@ const sendEmail = async (options) => {
     logger.info(`Email sent to ${options.to}: ${info.messageId}`);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    logger.error(`Error sending email to ${options.to}:`, error);
+    logger.error(`Error sending email to ${options.to}: ${error.message}`);
     return { success: false, error: error.message };
   }
 };
@@ -88,7 +88,7 @@ const sendBulkEmails = async (recipients, subject, content) => {
         email: recipient.email,
         error: error.message
       });
-      logger.error(`Error sending bulk email to ${recipient.email}:`, error);
+      logger.error(`Error sending bulk email to ${recipient.email}: ${error.message}`);
     }
 
     // Add a small delay to avoid overwhelming the SMTP server

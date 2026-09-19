@@ -214,5 +214,16 @@
   "media": "Media",
   "emailMarketing": "Email marketing",
   "backup": "Backup",
-  "serviceEngagement": "Service Engagement"
+  "serviceEngagement": "Service Engagement",
+  "loginSuccessful": "Login successful!",
+  "loginFailed": "Login failed. Please check your credentials.",
+  "signingIn": "Signing in...",
+  "emailVerificationRequired": "Email verification required",
+  "emailNotVerified": "Your email address has not been verified. Check your inbox or request a new verification email.",
+  "emailAddress": "Email address",
+  "emailRequired": "Please enter your email address.",
+  "resendVerificationEmail": "Resend verification email",
+  "resendingVerificationEmail": "Sending...",
+  "resendVerificationSuccess": "If an eligible account exists, a verification email has been sent.",
+  "resendVerificationError": "The verification email could not be sent. Please try again later."
 }

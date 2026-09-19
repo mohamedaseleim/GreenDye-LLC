@@ -6,17 +6,80 @@ const path = require('path');
 const fs = require('fs').promises;
 const { v4: uuidv4 } = require('uuid');
 
+const ALLOWED_MEDIA_CATEGORIES = new Set([
+  'course',
+  'page',
+  'certificate',
+  'avatar',
+  'general'
+]);
+
+const getMediaCategory = (value) => {
+  const category = String(
+    value || 'general'
+  ).trim().toLowerCase();
+
+  if (!ALLOWED_MEDIA_CATEGORIES.has(category)) {
+    const error = new Error(
+      'Invalid media category'
+    );
+
+    error.statusCode = 400;
+    throw error;
+  }
+
+  return category;
+};
+
+const isPathInside = (parentPath, candidatePath) => {
+  const relativePath = path.relative(
+    path.resolve(parentPath),
+    path.resolve(candidatePath)
+  );
+
+  return (
+    relativePath !== '' &&
+    !relativePath.startsWith('..') &&
+    !path.isAbsolute(relativePath)
+  );
+};
+
+
 // Configure multer storage
 const storage = multer.diskStorage({
   destination: async (req, file, cb) => {
-    const category = req.body.category || 'general';
-    const uploadPath = path.join(__dirname, '..', 'uploads', category);
-    
     try {
-      await fs.mkdir(uploadPath, { recursive: true });
-      cb(null, uploadPath);
+      const category = getMediaCategory(
+        req.body.category
+      );
+
+      const uploadsRoot = path.resolve(
+        __dirname,
+        '..',
+        'uploads'
+      );
+
+      const uploadPath = path.resolve(
+        uploadsRoot,
+        category
+      );
+
+      if (!isPathInside(uploadsRoot, uploadPath)) {
+        const error = new Error(
+          'Invalid media upload path'
+        );
+
+        error.statusCode = 400;
+        return cb(error);
+      }
+
+      await fs.mkdir(uploadPath, {
+        recursive: true
+      });
+
+      return cb(null, uploadPath);
     } catch (error) {
-      cb(error, null);
+      return cb(error);
     }
   },
   filename: (req, file, cb) => {
@@ -27,9 +90,9 @@ const storage = multer.diskStorage({
 });
 
 // Allowed file types (extracted as constants for reuse)
-const ALLOWED_IMAGE_TYPES = /jpeg|jpg|png|gif|webp|svg/;
-const ALLOWED_VIDEO_TYPES = /mp4|webm|ogg|avi|mov/;
-const ALLOWED_DOC_TYPES = /pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv/;
+const ALLOWED_IMAGE_TYPES = /^(jpeg|jpg|png|gif|webp)$/;
+const ALLOWED_VIDEO_TYPES = /^(mp4|webm|ogg|avi|mov)$/;
+const ALLOWED_DOC_TYPES = /^(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv)$/;
 
 // File filter
 const fileFilter = (req, file, cb) => {
@@ -69,6 +132,7 @@ const getMediaType = (mimetype) => {
 // @access  Private/Admin
 exports.uploadMedia = async (req, res, next) => {
   const uploadedFiles = [];
+  const createdMediaIds = [];
   
   try {
     if (!req.files || req.files.length === 0) {
@@ -83,7 +147,9 @@ exports.uploadMedia = async (req, res, next) => {
     for (const file of req.files) {
       uploadedFiles.push(file.path); // Track for cleanup on error
       
-      const category = req.body.category || 'general';
+      const category = getMediaCategory(
+        req.body.category
+      );
       const mediaType = getMediaType(file.mimetype);
       
       // Validate MIME type matches file extension
@@ -114,6 +180,7 @@ exports.uploadMedia = async (req, res, next) => {
       };
 
       const media = await Media.create(mediaData);
+      createdMediaIds.push(media._id);
       uploadedMedia.push(media);
 
       // Audit log
@@ -145,6 +212,31 @@ exports.uploadMedia = async (req, res, next) => {
         logger.warn('admin.media.cleanup.failed',{message:cleanupError.message});
       }
     }
+    if (createdMediaIds.length > 0) {
+      try {
+        await Media.deleteMany({
+          _id: {
+            $in: createdMediaIds
+          }
+        });
+
+        await AuditTrail.deleteMany({
+          resourceType: 'Media',
+          resourceId: {
+            $in: createdMediaIds
+          },
+          action: 'upload'
+        });
+      } catch (rollbackError) {
+        logger.warn(
+          'admin.media.rollback.failed',
+          {
+            message: rollbackError.message
+          }
+        );
+      }
+    }
+
     next(error);
   }
 };
