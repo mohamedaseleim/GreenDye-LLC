@@ -81,3 +81,8 @@ backend/private_uploads/
 # Local maintenance scripts
 backend/fix-backend.js
 frontend/fix-routes.js
+
+# Local CMS development backups
+backups/
+frontend/src/pages/*.before-*
+frontend/src/pages/*.stage*.ok
