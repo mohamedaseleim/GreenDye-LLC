@@ -493,142 +493,269 @@ const AdminPages = () => {
               />
             </Grid>
 
-            {/* English Content */}
+
             <Grid item xs={12}>
-              <Typography variant="subtitle1" gutterBottom>
-                English Content
-              </Typography>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Title (EN)"
-                value={formData.title.en}
-                onChange={(e) => handleInputChange('title', e.target.value, 'en')}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <Box>
-                <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>
-                  Content (EN)
-                </Typography>
-                <Box sx={{ 
-                  '& .ql-container': { height: '300px' },
-                  '& .ql-editor': { minHeight: '300px' },
-                  mb: 2
-                }}>
-                  <ReactQuill
-                    ref={quillRefEn}
-                    theme="snow"
-                    value={formData.content.en}
-                    onChange={(value) => handleInputChange('content', value, 'en')}
-                    modules={modulesEn}
-                    formats={QUILL_FORMATS}
-                  />
-                </Box>
-              </Box>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Meta Description (EN)"
-                value={formData.metaDescription.en}
-                onChange={(e) => handleInputChange('metaDescription', e.target.value, 'en')}
-              />
+              <Tabs
+                value={activeLanguage}
+                onChange={(event, value) => setActiveLanguage(value)}
+                variant="fullWidth"
+                sx={{ mb: 2 }}
+              >
+                <Tab value="en" label="English" />
+                <Tab value="ar" label="العربية" />
+                <Tab value="fr" label="Français" />
+              </Tabs>
             </Grid>
 
-            {/* Arabic Content */}
             <Grid item xs={12}>
-              <Typography variant="subtitle1" gutterBottom>
-                Arabic Content
-              </Typography>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Title (AR)"
-                value={formData.title.ar}
-                onChange={(e) => handleInputChange('title', e.target.value, 'ar')}
-                inputProps={{ dir: 'rtl' }}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <Box>
-                <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>
-                  Content (AR)
-                </Typography>
-                <Box sx={{ 
-                  '& .ql-container': { height: '300px' },
-                  '& .ql-editor': { minHeight: '300px' },
-                  direction: 'rtl',
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
                   mb: 2
-                }}>
-                  <ReactQuill
-                    ref={quillRefAr}
-                    theme="snow"
-                    value={formData.content.ar}
-                    onChange={(value) => handleInputChange('content', value, 'ar')}
-                    modules={modulesAr}
-                    formats={QUILL_FORMATS}
-                  />
-                </Box>
+                }}
+              >
+                <Typography variant="subtitle1">
+                  {activeLanguage === 'en'
+                    ? 'English Content'
+                    : activeLanguage === 'ar'
+                      ? 'Arabic Content'
+                      : 'French Content'}
+                </Typography>
+
+                <ToggleButtonGroup
+                  value={editorMode}
+                  exclusive
+                  size="small"
+                  onChange={(event, value) => {
+                    if (value) {
+                      setEditorMode(value);
+                    }
+                  }}
+                >
+                  <ToggleButton value="visual">
+                    Visual
+                  </ToggleButton>
+
+                  <ToggleButton value="html">
+                    HTML
+                  </ToggleButton>
+                </ToggleButtonGroup>
               </Box>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Meta Description (AR)"
-                value={formData.metaDescription.ar}
-                onChange={(e) => handleInputChange('metaDescription', e.target.value, 'ar')}
-                inputProps={{ dir: 'rtl' }}
-              />
             </Grid>
 
-            {/* French Content */}
-            <Grid item xs={12}>
-              <Typography variant="subtitle1" gutterBottom>
-                French Content
-              </Typography>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Title (FR)"
-                value={formData.title.fr}
-                onChange={(e) => handleInputChange('title', e.target.value, 'fr')}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <Box>
-                <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>
-                  Content (FR)
-                </Typography>
-                <Box sx={{ 
-                  '& .ql-container': { height: '300px' },
-                  '& .ql-editor': { minHeight: '300px' },
-                  mb: 2
-                }}>
-                  <ReactQuill
-                    ref={quillRefFr}
-                    theme="snow"
-                    value={formData.content.fr}
-                    onChange={(value) => handleInputChange('content', value, 'fr')}
-                    modules={modulesFr}
-                    formats={QUILL_FORMATS}
+            {activeLanguage === 'en' && (
+              <>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Title (EN)"
+                    value={formData.title.en}
+                    onChange={(e) =>
+                      handleInputChange(
+                        'title',
+                        e.target.value,
+                        'en'
+                      )
+                    }
                   />
-                </Box>
-              </Box>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Meta Description (FR)"
-                value={formData.metaDescription.fr}
-                onChange={(e) => handleInputChange('metaDescription', e.target.value, 'fr')}
-              />
-            </Grid>
+                </Grid>
+
+                <Grid item xs={12}>
+                  {editorMode === 'visual' ? (
+                    <ReactQuill
+                      ref={quillRefEn}
+                      theme="snow"
+                      value={formData.content.en}
+                      onChange={(value) =>
+                        handleInputChange(
+                          'content',
+                          value,
+                          'en'
+                        )
+                      }
+                      modules={modulesEn}
+                      formats={QUILL_FORMATS}
+                    />
+                  ) : (
+                    <TextField
+                      fullWidth
+                      multiline
+                      minRows={14}
+                      label="HTML Source (EN)"
+                      value={formData.content.en}
+                      onChange={(e) =>
+                        handleInputChange(
+                          'content',
+                          e.target.value,
+                          'en'
+                        )
+                      }
+                    />
+                  )}
+                </Grid>
+
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Meta Description (EN)"
+                    value={formData.metaDescription.en}
+                    onChange={(e) =>
+                      handleInputChange(
+                        'metaDescription',
+                        e.target.value,
+                        'en'
+                      )
+                    }
+                  />
+                </Grid>
+              </>
+            )}
+
+            {activeLanguage === 'ar' && (
+              <>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Title (AR)"
+                    value={formData.title.ar}
+                    onChange={(e) =>
+                      handleInputChange(
+                        'title',
+                        e.target.value,
+                        'ar'
+                      )
+                    }
+                    inputProps={{ dir: 'rtl' }}
+                  />
+                </Grid>
+
+                <Grid item xs={12}>
+                  {editorMode === 'visual' ? (
+                    <Box dir="rtl">
+                      <ReactQuill
+                        ref={quillRefAr}
+                        theme="snow"
+                        value={formData.content.ar}
+                        onChange={(value) =>
+                          handleInputChange(
+                            'content',
+                            value,
+                            'ar'
+                          )
+                        }
+                        modules={modulesAr}
+                        formats={QUILL_FORMATS}
+                      />
+                    </Box>
+                  ) : (
+                    <TextField
+                      fullWidth
+                      multiline
+                      minRows={14}
+                      label="HTML Source (AR)"
+                      value={formData.content.ar}
+                      onChange={(e) =>
+                        handleInputChange(
+                          'content',
+                          e.target.value,
+                          'ar'
+                        )
+                      }
+                      inputProps={{ dir: 'rtl' }}
+                    />
+                  )}
+                </Grid>
+
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Meta Description (AR)"
+                    value={formData.metaDescription.ar}
+                    onChange={(e) =>
+                      handleInputChange(
+                        'metaDescription',
+                        e.target.value,
+                        'ar'
+                      )
+                    }
+                    inputProps={{ dir: 'rtl' }}
+                  />
+                </Grid>
+              </>
+            )}
+
+            {activeLanguage === 'fr' && (
+              <>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Title (FR)"
+                    value={formData.title.fr}
+                    onChange={(e) =>
+                      handleInputChange(
+                        'title',
+                        e.target.value,
+                        'fr'
+                      )
+                    }
+                  />
+                </Grid>
+
+                <Grid item xs={12}>
+                  {editorMode === 'visual' ? (
+                    <ReactQuill
+                      ref={quillRefFr}
+                      theme="snow"
+                      value={formData.content.fr}
+                      onChange={(value) =>
+                        handleInputChange(
+                          'content',
+                          value,
+                          'fr'
+                        )
+                      }
+                      modules={modulesFr}
+                      formats={QUILL_FORMATS}
+                    />
+                  ) : (
+                    <TextField
+                      fullWidth
+                      multiline
+                      minRows={14}
+                      label="HTML Source (FR)"
+                      value={formData.content.fr}
+                      onChange={(e) =>
+                        handleInputChange(
+                          'content',
+                          e.target.value,
+                          'fr'
+                        )
+                      }
+                    />
+                  )}
+                </Grid>
+
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Meta Description (FR)"
+                    value={formData.metaDescription.fr}
+                    onChange={(e) =>
+                      handleInputChange(
+                        'metaDescription',
+                        e.target.value,
+                        'fr'
+                      )
+                    }
+                  />
+                </Grid>
+              </>
+            )}
+
           </Grid>
-        </DialogContent>
+</DialogContent>
         <DialogActions>
           <Button onClick={handleCloseDialog}>Cancel</Button>
           <Button onClick={handleSubmit} variant="contained">
