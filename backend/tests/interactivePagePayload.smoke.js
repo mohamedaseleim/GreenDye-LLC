@@ -242,6 +242,21 @@ assert.strictEqual(
 );
 
 assert.strictEqual(
+  update.title.en,
+  undefined
+);
+
+assert.strictEqual(
+  update.title.ar,
+  undefined
+);
+
+assert.deepStrictEqual(
+  Object.keys(update.title),
+  ['fr']
+);
+
+assert.strictEqual(
   update.runtime.allowForms,
   true
 );

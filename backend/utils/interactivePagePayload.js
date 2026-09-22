@@ -220,7 +220,10 @@ const normalizeString = (
 
 const normalizeLocalizedField = (
   value,
-  fieldName
+  fieldName,
+  {
+    preserveMissing = false
+  } = {}
 ) => {
   if (
     value === undefined
@@ -244,6 +247,13 @@ const normalizeLocalizedField = (
     const language
     of INTERACTIVE_LANGUAGES
   ) {
+    if (
+      preserveMissing
+      && value[language] === undefined
+    ) {
+      continue;
+    }
+
     normalized[language] =
       normalizeString(
         value[language],
@@ -432,7 +442,11 @@ const buildInteractivePagePayload = (
     const normalized =
       normalizeLocalizedField(
         body[field],
-        field
+        field,
+        {
+          preserveMissing:
+            mode === 'update'
+        }
       );
 
     if (normalized !== undefined) {
