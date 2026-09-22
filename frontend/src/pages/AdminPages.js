@@ -44,6 +44,7 @@ import { toast } from 'react-toastify';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import adminService from '../services/adminService';
+import HtmlCodeEditor from '../components/HtmlCodeEditor';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -698,18 +699,22 @@ const AdminPages = () => {
                       formats={QUILL_FORMATS}
                     />
                   ) : (
-                    <TextField
-                      fullWidth
-                      multiline
-                      minRows={14}
+                    <HtmlCodeEditor
                       label="HTML Source (EN)"
                       value={formData.content.en}
-                      onChange={(e) =>
+                      onChange={(value) =>
                         handleInputChange(
                           'content',
-                          e.target.value,
+                          value,
                           'en'
                         )
+                      }
+                      language="en"
+                      fileName={formData.slug || 'page-draft'}
+                      minHeight="360px"
+                      helperText={
+                        'Advanced HTML is preserved in source mode. ' +
+                        'Preview uses Backend sanitization.'
                       }
                     />
                   )}
@@ -769,20 +774,23 @@ const AdminPages = () => {
                       />
                     </Box>
                   ) : (
-                    <TextField
-                      fullWidth
-                      multiline
-                      minRows={14}
+                    <HtmlCodeEditor
                       label="HTML Source (AR)"
                       value={formData.content.ar}
-                      onChange={(e) =>
+                      onChange={(value) =>
                         handleInputChange(
                           'content',
-                          e.target.value,
+                          value,
                           'ar'
                         )
                       }
-                      inputProps={{ dir: 'rtl' }}
+                      language="ar"
+                      fileName={formData.slug || 'page-draft'}
+                      minHeight="360px"
+                      helperText={
+                        'Arabic content is supported while HTML code ' +
+                        'remains left-to-right for reliable editing.'
+                      }
                     />
                   )}
                 </Grid>
@@ -839,18 +847,22 @@ const AdminPages = () => {
                       formats={QUILL_FORMATS}
                     />
                   ) : (
-                    <TextField
-                      fullWidth
-                      multiline
-                      minRows={14}
+                    <HtmlCodeEditor
                       label="HTML Source (FR)"
                       value={formData.content.fr}
-                      onChange={(e) =>
+                      onChange={(value) =>
                         handleInputChange(
                           'content',
-                          e.target.value,
+                          value,
                           'fr'
                         )
+                      }
+                      language="fr"
+                      fileName={formData.slug || 'page-draft'}
+                      minHeight="360px"
+                      helperText={
+                        'Advanced HTML is preserved in source mode. ' +
+                        'Preview uses Backend sanitization.'
                       }
                     />
                   )}

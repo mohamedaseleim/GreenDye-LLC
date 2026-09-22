@@ -47,6 +47,31 @@ jest.mock('react-toastify', () => ({
   }
 }));
 
+jest.mock('../components/HtmlCodeEditor', () => {
+  const ReactModule = require('react');
+
+  return function MockHtmlCodeEditor({
+    label,
+    value,
+    onChange,
+    readOnly
+  }) {
+    return ReactModule.createElement(
+      'textarea',
+      {
+        'aria-label': label,
+        value: value || '',
+        readOnly: Boolean(readOnly),
+        onChange: event => {
+          if (!readOnly && onChange) {
+            onChange(event.target.value);
+          }
+        }
+      }
+    );
+  };
+});
+
 describe('AdminPages Component with HTML Support', () => {
   beforeEach(() => {
     jest.clearAllMocks();
