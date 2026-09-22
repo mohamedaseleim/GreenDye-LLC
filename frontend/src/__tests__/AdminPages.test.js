@@ -50,6 +50,22 @@ jest.mock('react-toastify', () => ({
 describe('AdminPages Component with HTML Support', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    adminService.previewPageContent.mockResolvedValue({
+      success: true,
+      data: {
+        html: '<p>Sanitized preview</p>',
+        language: 'en',
+        report: {
+          changed: false,
+          blocked: false,
+          removedTags: [],
+          removedAttributes: [],
+          originalLength: 24,
+          sanitizedLength: 24
+        }
+      }
+    });
+
     adminService.getAllPages.mockResolvedValue({ data: [] });
   });
 
@@ -340,4 +356,114 @@ describe('AdminPages Component with HTML Support', () => {
     // Clean up
     delete global.fetch;
   });
+  it('uses Backend sanitization for page preview', async () => {
+    adminService.previewPageContent.mockResolvedValueOnce({
+      success: true,
+      data: {
+        html: '<p>Safe preview content</p>',
+        language: 'en',
+        report: {
+          changed: true,
+          blocked: true,
+          removedTags: ['form', 'input', 'button'],
+          removedAttributes: ['action', 'onclick'],
+          originalLength: 180,
+          sanitizedLength: 27
+        }
+      }
+    });
+
+    render(
+      <BrowserRouter>
+        <AdminPages />
+      </BrowserRouter>
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Add Page')
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByText('Add Page')
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Create New Page')
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'HTML'
+      })
+    );
+
+    fireEvent.change(
+      screen.getByLabelText('HTML Source (EN)'),
+      {
+        target: {
+          value:
+            '<form action="/submit">' +
+            '<input onclick="alert(1)">' +
+            '<button>Submit</button>' +
+            '</form>'
+        }
+      }
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Preview'
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        adminService.previewPageContent
+      ).toHaveBeenCalledWith(
+        expect.stringContaining('<form'),
+        'en'
+      );
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'Preview matches Backend sanitization'
+        )
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText(/Removed elements:/)
+    ).toHaveTextContent(
+      'form, input, button'
+    );
+
+    expect(
+      screen.getByText(
+        /Removed attributes or URLs:/
+      )
+    ).toHaveTextContent(
+      'action, onclick'
+    );
+
+    const iframe = screen.getByTitle(
+      'Page content preview en'
+    );
+
+    expect(iframe).toHaveAttribute(
+      'sandbox',
+      ''
+    );
+
+    expect(iframe).toHaveAttribute(
+      'srcdoc',
+      '<p>Safe preview content</p>'
+    );
+  });
+
 });

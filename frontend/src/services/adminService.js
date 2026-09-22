@@ -45,6 +45,13 @@ const adminService = {
   bulkDeleteUsers: userIds => request('post', `${BASE_URL}/api/users/bulk-delete`, { userIds }),
 
   getAllPages: (params = {}) => request('get', `${ADMIN_URL}/cms/pages`, undefined, { params }),
+  previewPageContent: function(html, language = 'en') {
+    return request(
+      'post',
+      `${ADMIN_URL}/cms/pages/preview`,
+      { html, language }
+    );
+  },
   createPage: data => request('post', `${ADMIN_URL}/cms/pages`, data),
   updatePage: (id, data) => request('put', `${ADMIN_URL}/cms/pages/${id}`, data),
   deletePage: id => request('delete', `${ADMIN_URL}/cms/pages/${id}`),

@@ -42,7 +42,6 @@ import {
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import ReactQuill from 'react-quill';
-import DOMPurify from 'dompurify';
 import 'react-quill/dist/quill.snow.css';
 import adminService from '../services/adminService';
 import { useAuth } from '../contexts/AuthContext';
@@ -91,22 +90,6 @@ const getUnsupportedVisualTags = (html) => {
   );
 };
 
-const sanitizePreviewHtml = (html) =>
-  DOMPurify.sanitize(html || '', {
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: [
-      'script',
-      'object',
-      'embed',
-      'base',
-      'meta'
-    ],
-    FORBID_ATTR: [
-      'srcdoc'
-    ]
-  });
-
-
 const getPublishBlockingTags = (html) =>
   getUnsupportedVisualTags(html);
 
@@ -120,6 +103,9 @@ const AdminPages = () => {
   const [activeLanguage, setActiveLanguage] = useState('en');
   const [editorMode, setEditorMode] = useState('visual');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState('');
+  const [previewReport, setPreviewReport] = useState(null);
   const [formData, setFormData] = useState({
     slug: '',
     title: { en: '', ar: '', fr: '' },
@@ -294,6 +280,37 @@ const AdminPages = () => {
   const handleCloseDialog = () => {
     setOpenDialog(false);
     setSelectedPage(null);
+  };
+
+  const handlePreview = async () => {
+    try {
+      setPreviewLoading(true);
+      setPreviewReport(null);
+
+      const html =
+        formData.content?.[activeLanguage] || '';
+
+      const response =
+        await adminService.previewPageContent(
+          html,
+          activeLanguage
+        );
+
+      const previewData = response?.data || {};
+
+      setPreviewHtml(previewData.html || '');
+      setPreviewReport(previewData.report || null);
+      setPreviewOpen(true);
+    } catch (error) {
+      reportError('frontend.error', error);
+
+      toast.error(
+        error?.response?.data?.message ||
+        'Failed to create an accurate page preview'
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
   const handleEditorModeChange = (nextMode) => {
@@ -636,10 +653,13 @@ const AdminPages = () => {
                 <Button
                   size="small"
                   variant="outlined"
-                  onClick={() => setPreviewOpen(true)}
+                  onClick={handlePreview}
+                  disabled={previewLoading}
                   sx={{ ml: 1 }}
                 >
-                  Preview
+                  {previewLoading
+                    ? 'Preparing Preview...'
+                    : 'Preview'}
                 </Button>
               </Box>
             </Grid>
@@ -867,13 +887,75 @@ const AdminPages = () => {
           </DialogTitle>
 
           <DialogContent dividers>
+            {previewReport && (
+              <Box
+                sx={{
+                  mb: 2,
+                  p: 2,
+                  border: '1px solid',
+                  borderColor: previewReport.blocked
+                    ? 'warning.main'
+                    : 'success.main',
+                  borderRadius: 1,
+                  backgroundColor: previewReport.blocked
+                    ? 'warning.light'
+                    : 'success.light'
+                }}
+              >
+                <Typography
+                  variant="subtitle2"
+                  sx={{ fontWeight: 'bold' }}
+                >
+                  Preview matches Backend sanitization
+                </Typography>
+
+                <Typography variant="body2">
+                  {previewReport.changed
+                    ? 'The HTML source was adjusted before preview.'
+                    : 'No sanitization changes were required.'}
+                </Typography>
+
+                {previewReport.removedTags?.length > 0 && (
+                  <Typography
+                    variant="body2"
+                    sx={{ mt: 1 }}
+                  >
+                    Removed elements: {
+                      previewReport.removedTags.join(', ')
+                    }
+                  </Typography>
+                )}
+
+                {previewReport.removedAttributes?.length > 0 && (
+                  <Typography
+                    variant="body2"
+                    sx={{ mt: 1 }}
+                  >
+                    Removed attributes or URLs: {
+                      previewReport.removedAttributes.join(', ')
+                    }
+                  </Typography>
+                )}
+
+                <Typography
+                  variant="caption"
+                  display="block"
+                  sx={{ mt: 1 }}
+                >
+                  Original length: {
+                    previewReport.originalLength ?? 0
+                  } characters. Published preview length: {
+                    previewReport.sanitizedLength ?? 0
+                  } characters.
+                </Typography>
+              </Box>
+            )}
+
             <Box
               component="iframe"
               title={`Page content preview ${activeLanguage}`}
               sandbox=""
-              srcDoc={sanitizePreviewHtml(
-                formData.content?.[activeLanguage] || ''
-              )}
+              srcDoc={previewHtml}
               sx={{
                 display: 'block',
                 width: '100%',

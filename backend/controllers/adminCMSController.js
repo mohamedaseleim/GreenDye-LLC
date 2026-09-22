@@ -132,6 +132,183 @@ const buildSafePagePayload = (requestBody) => {
   return safePayload;
 };
 
+
+const CMS_PREVIEW_MAX_BYTES = 500 * 1024;
+const CMS_LANGUAGES = Object.freeze(['en', 'ar', 'fr']);
+
+const extractHtmlTags = (html) => {
+  const tags = new Set();
+  const pattern = /<\s*\/?\s*([a-zA-Z0-9-]+)/g;
+  let match;
+
+  while ((match = pattern.exec(String(html || ''))) !== null) {
+    tags.add(match[1].toLowerCase());
+  }
+
+  return [...tags].sort();
+};
+
+const extractBlockedAttributes = (html) => {
+  const blocked = new Set();
+  const source = String(html || '');
+
+  const pattern =
+    /\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/g;
+
+  let match;
+
+  while ((match = pattern.exec(source)) !== null) {
+    const attribute = match[1].toLowerCase();
+
+    if (
+      attribute.startsWith('on') ||
+      [
+        'action',
+        'formaction',
+        'srcdoc',
+        'style'
+      ].includes(attribute)
+    ) {
+      blocked.add(attribute);
+    }
+  }
+
+  if (
+    /\b(?:href|src)\s*=\s*["']?\s*javascript:/i.test(source)
+  ) {
+    blocked.add('javascript: URL');
+  }
+
+  if (
+    /\b(?:href|src)\s*=\s*["']?\s*data:text\/html/i.test(source)
+  ) {
+    blocked.add('data:text/html URL');
+  }
+
+  return [...blocked].sort();
+};
+
+const buildHtmlSanitizationReport = (
+  rawHtml,
+  sanitizedHtml
+) => {
+  const originalTags =
+    extractHtmlTags(rawHtml);
+
+  const sanitizedTagSet =
+    new Set(extractHtmlTags(sanitizedHtml));
+
+  const removedTags =
+    originalTags.filter(
+      (tag) => !sanitizedTagSet.has(tag)
+    );
+
+  const removedAttributes =
+    extractBlockedAttributes(rawHtml);
+
+  return {
+    changed:
+      String(rawHtml || '').trim() !==
+      String(sanitizedHtml || '').trim(),
+
+    blocked:
+      removedTags.length > 0 ||
+      removedAttributes.length > 0,
+
+    removedTags,
+    removedAttributes,
+
+    originalLength:
+      String(rawHtml || '').length,
+
+    sanitizedLength:
+      String(sanitizedHtml || '').length
+  };
+};
+
+// @desc    Preview HTML using the publishing sanitizer
+// @route   POST /api/admin/cms/pages/preview
+// @access  Private/Admin
+exports.previewPageContent = async (req, res, next) => {
+  try {
+    const {
+      html = '',
+      language = 'en'
+    } = req.body || {};
+
+    if (typeof html !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'HTML content must be a string'
+      });
+    }
+
+    if (!CMS_LANGUAGES.includes(language)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid preview language'
+      });
+    }
+
+    const size = Buffer.byteLength(
+      html,
+      'utf8'
+    );
+
+    if (size > CMS_PREVIEW_MAX_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message:
+          'HTML preview exceeds the 500 KB limit'
+      });
+    }
+
+    const sanitizedHtml = sanitizeHtml(
+      html,
+      HTML_SANITIZE_OPTIONS
+    );
+
+    const report =
+      buildHtmlSanitizationReport(
+        html,
+        sanitizedHtml
+      );
+
+    if (report.blocked) {
+      await AuditTrail.create({
+        user: req.user._id || req.user.id,
+        action: 'CMS_PAGE_PREVIEW_SANITIZED',
+        resourceType: 'Page',
+        details:
+          'CMS page preview contained blocked HTML',
+        metadata: {
+          language,
+          removedTags:
+            report.removedTags,
+          removedAttributes:
+            report.removedAttributes,
+          originalLength:
+            report.originalLength,
+          sanitizedLength:
+            report.sanitizedLength
+        },
+        ipAddress: req.ip
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        html: sanitizedHtml,
+        language,
+        report
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ========== PAGE MANAGEMENT ==========
 
 // @desc    Get all pages

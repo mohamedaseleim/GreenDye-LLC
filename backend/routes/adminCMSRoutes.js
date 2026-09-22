@@ -4,6 +4,7 @@ const { protect, authorize } = require('../middleware/auth');
 const {
   getAllPages,
   getPage,
+  previewPageContent,
   createPage,
   updatePage,
   deletePage,
@@ -30,6 +31,11 @@ router.use(authorize('admin', 'super_admin'));
 router.get('/stats', getDashboardStats);
 
 // Page management
+router.post(
+  '/pages/preview',
+  previewPageContent
+);
+
 router.route('/pages')
   .get(getAllPages)
   .post(createPage);
