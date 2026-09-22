@@ -3,11 +3,13 @@
   "version": "1.8.0",
   "private": true,
   "dependencies": {
+    "@codemirror/lang-html": "^6.4.12",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.11.1",
     "@emotion/styled": "^11.11.0",
     "@mui/icons-material": "^5.14.9",
     "@mui/material": "^5.14.10",
+    "@uiw/react-codemirror": "^4.25.11",
     "axios": "^1.5.0",
     "date-fns": "^2.30.0",
     "dompurify": "^3.4.15",
