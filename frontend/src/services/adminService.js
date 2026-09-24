@@ -44,6 +44,59 @@ const adminService = {
   bulkUpdateUsers: (userIds, updates) => request('post', `${BASE_URL}/api/users/bulk-update`, { userIds, updates }),
   bulkDeleteUsers: userIds => request('post', `${BASE_URL}/api/users/bulk-delete`, { userIds }),
 
+  getInteractivePages: (params = {}) =>
+    request(
+      'get',
+      `${ADMIN_URL}/interactive-pages`,
+      undefined,
+      { params }
+    ),
+
+  getInteractivePage: id =>
+    request(
+      'get',
+      `${ADMIN_URL}/interactive-pages/${id}`
+    ),
+
+  previewInteractivePage: data =>
+    request(
+      'post',
+      `${ADMIN_URL}/interactive-pages/preview`,
+      data
+    ),
+
+  createInteractivePage: data =>
+    request(
+      'post',
+      `${ADMIN_URL}/interactive-pages`,
+      data
+    ),
+
+  updateInteractivePage: (id, data) =>
+    request(
+      'put',
+      `${ADMIN_URL}/interactive-pages/${id}`,
+      data
+    ),
+
+  deleteInteractivePage: id =>
+    request(
+      'delete',
+      `${ADMIN_URL}/interactive-pages/${id}`
+    ),
+
+  publishInteractivePage: id =>
+    request(
+      'put',
+      `${ADMIN_URL}/interactive-pages/${id}/publish`
+    ),
+
+  unpublishInteractivePage: id =>
+    request(
+      'put',
+      `${ADMIN_URL}/interactive-pages/${id}/unpublish`
+    ),
+
   getAllPages: (params = {}) => request('get', `${ADMIN_URL}/cms/pages`, undefined, { params }),
   previewPageContent: function(html, language = 'en') {
     return request(
