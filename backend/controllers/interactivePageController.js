@@ -551,6 +551,27 @@ exports.getPublishedInteractivePage =
         });
       }
 
+      const requestedLanguage =
+        String(
+          req.query.language || 'en'
+        )
+          .trim()
+          .toLowerCase();
+
+      if (
+        ![
+          'en',
+          'ar',
+          'fr'
+        ].includes(requestedLanguage)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Invalid interactive page language'
+        });
+      }
+
       const page =
         await InteractivePage.findOne({
           slug,
@@ -565,9 +586,105 @@ exports.getPublishedInteractivePage =
         });
       }
 
+      const source =
+        typeof page.toObject === 'function'
+          ? page.toObject()
+          : page;
+
+      const localizedValue = field => {
+        const values =
+          source[field] || {};
+
+        return (
+          values[requestedLanguage]
+          || values.en
+          || values.ar
+          || values.fr
+          || ''
+        );
+      };
+
+      const runtime = {
+        allowScripts:
+          source.runtime?.allowScripts
+          !== false,
+
+        allowForms:
+          source.runtime?.allowForms
+          === true,
+
+        allowDownloads:
+          source.runtime?.allowDownloads
+          === true
+      };
+
+      const runtimePayload = {
+        title: source.title || {},
+        html: source.html || {},
+        css: source.css || {},
+        javascript:
+          source.javascript || {},
+        runtime,
+        language: requestedLanguage
+      };
+
+      const document =
+        buildInteractiveDocument(
+          runtimePayload
+        );
+
+      const sandbox =
+        buildSandboxPermissions(
+          runtime
+        );
+
+      const contentSecurityPolicy =
+        buildContentSecurityPolicy(
+          runtime
+        );
+
+      if (
+        sandbox
+          .split(/\s+/)
+          .includes('allow-same-origin')
+      ) {
+        throw createHttpError(
+          'Unsafe sandbox configuration',
+          500
+        );
+      }
+
       res.status(200).json({
         success: true,
-        data: page
+        data: {
+          slug: source.slug,
+          title:
+            localizedValue('title'),
+          description:
+            localizedValue(
+              'description'
+            ),
+          language:
+            requestedLanguage,
+          document,
+          sandbox,
+          contentSecurityPolicy,
+          policy: {
+            network: false,
+            sameOrigin: false,
+            scripts:
+              runtime.allowScripts,
+            forms:
+              runtime.allowForms,
+            downloads:
+              runtime.allowDownloads
+          },
+          version: source.version,
+          publishedAt:
+            source.publishedAt,
+          updatedAt:
+            source.updatedAt
+        }
       });
     } catch (error) {
       next(error);
