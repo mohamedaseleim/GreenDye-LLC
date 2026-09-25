@@ -12,6 +12,9 @@ const TOP_LEVEL_FIELDS = Object.freeze([
   'javascript',
   'status',
   'isActive',
+  'showInHeader',
+  'showInFooter',
+  'menuOrder',
   'runtime'
 ]);
 
@@ -23,6 +26,9 @@ const CREATE_FIELDS = Object.freeze([
   'css',
   'javascript',
   'isActive',
+  'showInHeader',
+  'showInFooter',
+  'menuOrder',
   'runtime'
 ]);
 
@@ -34,6 +40,9 @@ const UPDATE_FIELDS = Object.freeze([
   'css',
   'javascript',
   'isActive',
+  'showInHeader',
+  'showInFooter',
+  'menuOrder',
   'runtime'
 ]);
 
@@ -313,6 +322,22 @@ const normalizeBoolean = (
   return value;
 };
 
+const normalizeMenuOrder = value => {
+  if (
+    typeof value !== 'number'
+    || !Number.isInteger(value)
+    || value < 0
+    || value > 10000
+  ) {
+    throw createPayloadError(
+      'menuOrder must be an integer '
+      + 'between 0 and 10000'
+    );
+  }
+
+  return value;
+};
+
 const normalizeRuntime = (value) => {
   if (
     value === undefined
@@ -462,6 +487,29 @@ const buildInteractivePagePayload = (
       );
   }
 
+  for (
+    const field
+    of [
+      'showInHeader',
+      'showInFooter'
+    ]
+  ) {
+    if (body[field] !== undefined) {
+      payload[field] =
+        normalizeBoolean(
+          body[field],
+          field
+        );
+    }
+  }
+
+  if (body.menuOrder !== undefined) {
+    payload.menuOrder =
+      normalizeMenuOrder(
+        body.menuOrder
+      );
+  }
+
   const runtime =
     normalizeRuntime(body.runtime);
 
@@ -581,6 +629,7 @@ module.exports = {
   isPlainObject,
   normalizeBoolean,
   normalizeLocalizedField,
+  normalizeMenuOrder,
   normalizeRuntime,
   normalizeSlug,
   normalizeString,

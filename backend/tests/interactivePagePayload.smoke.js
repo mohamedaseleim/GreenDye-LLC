@@ -38,7 +38,10 @@ const validCreate =
       allowDownloads: false
     },
 
-    isActive: true
+    isActive: true,
+    showInHeader: true,
+    showInFooter: false,
+    menuOrder: 25
   });
 
 assert.strictEqual(
@@ -54,6 +57,21 @@ assert.strictEqual(
 assert.strictEqual(
   validCreate.runtime.allowScripts,
   true
+);
+
+assert.strictEqual(
+  validCreate.showInHeader,
+  true
+);
+
+assert.strictEqual(
+  validCreate.showInFooter,
+  false
+);
+
+assert.strictEqual(
+  validCreate.menuOrder,
+  25
 );
 
 assert.strictEqual(
@@ -170,6 +188,68 @@ assert.throws(
     )
 );
 
+const invalidMenuOrders = [
+  '25',
+  -1,
+  1.5,
+  10001,
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  null,
+  {},
+  []
+];
+
+for (
+  const invalidMenuOrder
+  of invalidMenuOrders
+) {
+  assert.throws(
+    () =>
+      buildInteractivePagePayload({
+        slug: 'invalid-menu-order',
+        title: {
+          en: 'Invalid menu order'
+        },
+        html: {
+          en: '<main>Invalid</main>'
+        },
+        menuOrder: invalidMenuOrder
+      }),
+    /menuOrder must be an integer/
+  );
+}
+
+assert.throws(
+  () =>
+    buildInteractivePagePayload({
+      slug: 'invalid-header-option',
+      title: {
+        en: 'Invalid header option'
+      },
+      html: {
+        en: '<main>Invalid</main>'
+      },
+      showInHeader: 'true'
+    }),
+  /showInHeader must be a boolean/
+);
+
+assert.throws(
+  () =>
+    buildInteractivePagePayload({
+      slug: 'invalid-footer-option',
+      title: {
+        en: 'Invalid footer option'
+      },
+      html: {
+        en: '<main>Invalid</main>'
+      },
+      showInFooter: 1
+    }),
+  /showInFooter must be a boolean/
+);
+
 const preview =
   buildInteractivePreviewPayload({
     title: {
@@ -228,7 +308,11 @@ const update =
 
       runtime: {
         allowForms: true
-      }
+      },
+
+      showInHeader: false,
+      showInFooter: true,
+      menuOrder: 75
     },
     {
       mode: 'update',
@@ -264,6 +348,21 @@ assert.strictEqual(
 assert.strictEqual(
   update.slug,
   undefined
+);
+
+assert.strictEqual(
+  update.showInHeader,
+  false
+);
+
+assert.strictEqual(
+  update.showInFooter,
+  true
+);
+
+assert.strictEqual(
+  update.menuOrder,
+  75
 );
 
 console.log(
