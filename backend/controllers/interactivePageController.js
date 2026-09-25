@@ -121,7 +121,10 @@ const setScalarFields = (
   for (
     const field of [
       'slug',
-      'isActive'
+      'isActive',
+      'showInHeader',
+      'showInFooter',
+      'menuOrder'
     ]
   ) {
     if (payload[field] !== undefined) {
