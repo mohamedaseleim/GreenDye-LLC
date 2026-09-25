@@ -102,6 +102,25 @@ const InteractivePageSchema =
         index: true
       },
 
+      showInHeader: {
+        type: Boolean,
+        default: false,
+        index: true
+      },
+
+      showInFooter: {
+        type: Boolean,
+        default: false,
+        index: true
+      },
+
+      menuOrder: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 10000
+      },
+
       version: {
         type: Number,
         min: 1,
