@@ -82,6 +82,9 @@ const emptyForm = () => ({
   css: emptyLocalized(),
   javascript: emptyLocalized(),
   isActive: true,
+  showInHeader: false,
+  showInFooter: false,
+  menuOrder: 0,
   runtime: {
     allowScripts: true,
     allowForms: false,
@@ -119,6 +122,17 @@ const normalizePage = page => ({
 
   isActive:
     page?.isActive !== false,
+
+  showInHeader:
+    page?.showInHeader === true,
+
+  showInFooter:
+    page?.showInFooter === true,
+
+  menuOrder:
+    Number.isInteger(page?.menuOrder)
+      ? page.menuOrder
+      : 0,
 
   runtime: {
     allowScripts:
@@ -310,6 +324,21 @@ const AdminInteractivePages = () => {
     if (!hasHtml) {
       toast.error(
         'At least one localized HTML document is required'
+      );
+
+      return false;
+    }
+
+    if (
+      !Number.isInteger(
+        formData.menuOrder
+      )
+      || formData.menuOrder < 0
+      || formData.menuOrder > 10000
+    ) {
+      toast.error(
+        'Menu order must be an integer '
+        + 'between 0 and 10000'
       );
 
       return false;
@@ -725,6 +754,90 @@ const AdminInteractivePages = () => {
                   />
                 }
                 label="Active"
+              />
+            </Grid>
+
+            <Grid
+              item
+              xs={12}
+              md={4}
+            >
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={Boolean(
+                      formData.showInHeader
+                    )}
+                    onChange={event =>
+                      setFormData(
+                        previous => ({
+                          ...previous,
+                          showInHeader:
+                            event.target.checked
+                        })
+                      )
+                    }
+                  />
+                }
+                label="Show in header"
+              />
+            </Grid>
+
+            <Grid
+              item
+              xs={12}
+              md={4}
+            >
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={Boolean(
+                      formData.showInFooter
+                    )}
+                    onChange={event =>
+                      setFormData(
+                        previous => ({
+                          ...previous,
+                          showInFooter:
+                            event.target.checked
+                        })
+                      )
+                    }
+                  />
+                }
+                label="Show in footer"
+              />
+            </Grid>
+
+            <Grid
+              item
+              xs={12}
+              md={4}
+            >
+              <TextField
+                fullWidth
+                type="number"
+                label="Menu order"
+                value={formData.menuOrder}
+                inputProps={{
+                  min: 0,
+                  max: 10000,
+                  step: 1
+                }}
+                onChange={event => {
+                  const value =
+                    event.target.value;
+
+                  setFormData(
+                    previous => ({
+                      ...previous,
+                      menuOrder:
+                        value === ''
+                          ? 0
+                          : Number(value)
+                    })
+                  );
+                }}
               />
             </Grid>
 

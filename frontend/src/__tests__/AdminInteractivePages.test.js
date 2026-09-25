@@ -7,8 +7,9 @@ import {
   waitFor
 } from '@testing-library/react';
 
-import AdminInteractivePages from
-  '../pages/AdminInteractivePages';
+import AdminInteractivePages, {
+  normalizePage
+} from '../pages/AdminInteractivePages';
 
 import adminService from
   '../services/adminService';
@@ -117,11 +118,63 @@ const pagesResponse = {
       status: 'draft',
       version: 2,
       isActive: true,
+      showInHeader: true,
+      showInFooter: false,
+      menuOrder: 40,
       updatedAt:
         '2026-09-24T10:00:00.000Z'
     }
   ]
 };
+
+describe(
+  'AdminInteractivePages navigation helpers',
+  () => {
+    it(
+      'restores navigation options from an existing page',
+      () => {
+        const normalized =
+          normalizePage(
+            pagesResponse.data[0]
+          );
+
+        expect(
+          normalized.showInHeader
+        ).toBe(true);
+
+        expect(
+          normalized.showInFooter
+        ).toBe(false);
+
+        expect(
+          normalized.menuOrder
+        ).toBe(40);
+      }
+    );
+
+    it(
+      'uses safe navigation defaults for missing values',
+      () => {
+        const normalized =
+          normalizePage({
+            slug: 'legacy-page'
+          });
+
+        expect(
+          normalized.showInHeader
+        ).toBe(false);
+
+        expect(
+          normalized.showInFooter
+        ).toBe(false);
+
+        expect(
+          normalized.menuOrder
+        ).toBe(0);
+      }
+    );
+  }
+);
 
 describe(
   'AdminInteractivePages',
@@ -220,6 +273,30 @@ describe(
             'Slug'
           )
         ).toBeInTheDocument();
+
+        expect(
+          screen.getByRole(
+            'checkbox',
+            {
+              name: 'Show in header'
+            }
+          )
+        ).not.toBeChecked();
+
+        expect(
+          screen.getByRole(
+            'checkbox',
+            {
+              name: 'Show in footer'
+            }
+          )
+        ).not.toBeChecked();
+
+        expect(
+          screen.getByLabelText(
+            'Menu order'
+          )
+        ).toHaveValue(0);
       }
     );
 
