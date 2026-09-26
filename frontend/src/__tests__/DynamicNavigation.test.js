@@ -8,9 +8,9 @@ jest.mock('../contexts/LanguageContext', () => ({ useLanguage: () => ({ language
 
 describe('Dynamic footer navigation', () => {
   it('renders published footer pages returned by the API', async () => {
-    axios.get.mockResolvedValueOnce({ data: { data: [{ _id: '1', slug: 'privacy', title: { en: 'Privacy' } }] } });
+    axios.get.mockResolvedValueOnce({ data: { data: [{ _id: '1', slug: 'demo', title: { en: 'Interactive Demo' }, pageType: 'interactive', path: '/interactive/demo' }] } });
     render(<MemoryRouter><Footer /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy'));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Interactive Demo' })).toHaveAttribute('href', '/interactive/demo'));
   });
 
   it('continues rendering core links when the API fails', async () => {

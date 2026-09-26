@@ -1,4 +1,5 @@
 import React from 'react';
+import axios from 'axios';
 import { render } from '@testing-library/react';
 import App from '../App';
 jest.mock('../components/Footer', () => () => <footer>Footer</footer>);
@@ -15,6 +16,14 @@ jest.mock('../contexts/LanguageContext', () => ({
 jest.mock('../contexts/CurrencyContext', () => ({ CurrencyProvider: ({ children }) => <>{children}</> }));
 
 describe('App', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    axios.get.mockImplementation(
+      () => new Promise(() => {})
+    );
+  });
+
   it('renders the consulting application shell', () => {
     const { container } = render(<App />);
     expect(container).toBeInTheDocument();
