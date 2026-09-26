@@ -50,7 +50,9 @@ jest.mock(
     return function MockInteractivePreview({
       document,
       sandbox,
-      title
+      title,
+      showRuntimeMessages,
+      showSecurityDetails
     }) {
       return (
         <section aria-label={title}>
@@ -60,6 +62,18 @@ jest.mock(
 
           <span>
             Document: {document}
+          </span>
+
+          <span>
+            Runtime messages visible: {
+              String(showRuntimeMessages)
+            }
+          </span>
+
+          <span>
+            Security details visible: {
+              String(showSecurityDetails)
+            }
           </span>
         </section>
       );
@@ -167,6 +181,29 @@ describe(
             + '<main>Runtime</main>'
           )
         ).toBeInTheDocument();
+      }
+    );
+
+    it(
+      'verifies public technical details are hidden',
+      async () => {
+        renderPage();
+
+        expect(
+          await screen.findByText(
+            'Runtime messages visible: false'
+          )
+        ).toBeInTheDocument();
+
+        expect(
+          screen.getByText(
+            'Security details visible: false'
+          )
+        ).toBeInTheDocument();
+
+        expect(
+          screen.queryByText('Version 3')
+        ).not.toBeInTheDocument();
       }
     );
 

@@ -94,7 +94,8 @@ const InteractivePreview = ({
   sandbox = 'allow-scripts',
   title = 'Interactive page preview',
   minHeight = 480,
-  showRuntimeMessages = true
+  showRuntimeMessages = true,
+  showSecurityDetails = true
 }) => {
   const iframeRef = useRef(null);
 
@@ -159,7 +160,8 @@ const InteractivePreview = ({
 
   return (
     <Stack spacing={1.5}>
-      <Stack
+      {showSecurityDetails && (
+        <Stack
         direction={{
           xs: 'column',
           sm: 'row'
@@ -208,7 +210,11 @@ const InteractivePreview = ({
         </Stack>
       </Stack>
 
-      {hasBlockedPermission && (
+      )}
+
+      {showSecurityDetails
+        && hasBlockedPermission
+        && (
         <Alert severity="warning">
           Unsafe sandbox permissions were
           removed before rendering.

@@ -359,16 +359,9 @@ const InteractivePage = () => {
             } interactive content`
           }
           minHeight={640}
-          showRuntimeMessages
+          showRuntimeMessages={false}
+          showSecurityDetails={false}
         />
-
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          textAlign="center"
-        >
-          Version {page.version}
-        </Typography>
       </Stack>
     </Container>
   );
