@@ -151,6 +151,19 @@ assert.throws(
 );
 
 assert.throws(
+  () => {
+    const payload = {
+      ...valid
+    };
+
+    delete payload.formStartedAt;
+
+    buildPublicInquiryPayload(payload);
+  },
+  /formStartedAt is required/
+);
+
+assert.throws(
   () =>
     buildPublicInquiryPayload({
       ...valid,

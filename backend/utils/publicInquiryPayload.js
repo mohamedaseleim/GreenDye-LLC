@@ -174,7 +174,9 @@ const normalizeSmsConsent = value => {
 
 const normalizeFormStartedAt = value => {
   if (value === undefined) {
-    return null;
+    throw payloadError(
+      'formStartedAt is required'
+    );
   }
 
   if (
