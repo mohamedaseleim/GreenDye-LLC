@@ -209,6 +209,7 @@ const PublicInquiry = () => {
             component="form"
             onSubmit={handleSubmit}
             noValidate={false}
+            autoComplete="off"
           >
             <Stack spacing={3}>
               <TextField
@@ -286,13 +287,15 @@ const PublicInquiry = () => {
                 }}
               >
                 <TextField
+                  id="public-inquiry-check"
                   name="companyWebsite"
-                  label="Company Website"
                   value={form.companyWebsite}
                   onChange={handleTextChange}
+                  autoComplete="one-time-code"
                   inputProps={{
                     tabIndex: -1,
-                    autoComplete: 'off'
+                    'aria-hidden': 'true',
+                    autoComplete: 'one-time-code'
                   }}
                 />
               </Box>
