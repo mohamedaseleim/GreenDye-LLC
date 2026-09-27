@@ -93,6 +93,25 @@ const PublicInquirySchema =
         trim: true,
         maxlength: 64,
         select: false
+      },
+
+      assignedTo: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
+        index: true
+      },
+
+      adminNotes: {
+        type: String,
+        trim: true,
+        maxlength: 3000,
+        default: ''
+      },
+
+      resolvedAt: {
+        type: Date,
+        default: null
       }
     },
     {
