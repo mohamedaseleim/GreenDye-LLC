@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { useParams, useSearchParams } from 'react-router-dom';
 import apiClient from '../services/apiClient';
+import { QRCodeSVG } from 'qrcode.react';
 
 const VerifyCertificate = () => {
   const { certificateId: urlCertificateId } = useParams();
@@ -33,6 +34,7 @@ const VerifyCertificate = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlCertificateId, qrCertificateId]);
+
 
   const handleVerify = async (e) => {
     if (e) e.preventDefault();
@@ -409,15 +411,17 @@ const VerifyCertificate = () => {
               </Grid>
 
               {/* QR Code Display */}
-              {certificate.qrCode && verified && (
+              {certificate.verificationUrl && verified && (
                 <Box sx={{ mt: 3, textAlign: 'center' }}>
                   <Typography variant="subtitle2" color="text.secondary" gutterBottom>
                     Certificate QR Code
                   </Typography>
-                  <img 
-                    src={certificate.qrCode} 
-                    alt="Certificate QR Code" 
-                    style={{ maxWidth: '200px', height: 'auto' }}
+                  <QRCodeSVG
+                    value={certificate.verificationUrl}
+                    size={168}
+                    level="H"
+                    marginSize={2}
+                    title="Official certificate verification QR code"
                   />
                 </Box>
               )}
