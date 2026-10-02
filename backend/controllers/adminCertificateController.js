@@ -4,8 +4,25 @@ const {audit}=require('../utils/audit');
 const User=require('../models/User');
 const mongoose=require('mongoose');
 const {DEFAULT_CERTIFICATE_ISSUER}=require('../utils/constants');
+const maskIdentifier=require('../utils/maskIdentifier');
 const escapeRegex=value=>String(value).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const editable=['user','recipientName','credentialTitle','credentialReference','certificateType','certificateLevel','grade','score','completionDate','issueDate','expiryDate','assessorName','metadata'];
+const editable=['user','recipientName','country','nationalId','passportNumber','credentialTitle','credentialReference','certificateType','certificateLevel','grade','score','completionDate','issueDate','expiryDate','assessorName','metadata'];
+const safeCertificate=value=>{
+  const source=value?.toObject?value.toObject():{...value};
+  const nationalId=source.nationalId;
+  const passportNumber=source.passportNumber;
+  delete source.nationalId;
+  delete source.passportNumber;
+  if(nationalId){
+    source.hasNationalId=true;
+    source.nationalIdMasked=maskIdentifier(nationalId,4);
+  }
+  if(passportNumber){
+    source.hasPassportNumber=true;
+    source.passportNumberMasked=maskIdentifier(passportNumber,3);
+  }
+  return source;
+};
 const withTransaction=async work=>{const session=await mongoose.startSession();try{return await session.withTransaction(()=>work(session))}finally{await session.endSession()}};
 const metadataFrom=(body,user)=>({...(body.metadata||{}),duration:body.duration??body.metadata?.duration,scheme:body.scheme??body.metadata?.scheme,heldOn:body.heldOn??body.metadata?.heldOn,heldIn:body.heldIn??body.metadata?.heldIn,issuedBy:DEFAULT_CERTIFICATE_ISSUER,issuerUser:user._id,issuerName:user.name});
 exports.getAllCertificates = async (req, res, next) => {
@@ -15,12 +32,13 @@ exports.getAllCertificates = async (req, res, next) => {
     if(req.query.isRevoked!==undefined)query.isRevoked=req.query.isRevoked==='true';
     if(req.query.certificateType)query.certificateType=req.query.certificateType;
     if(req.query.search){const pattern=new RegExp(escapeRegex(req.query.search.trim()),'i');query.$or=[{certificateId:pattern},{credentialReference:pattern},{credentialTitle:pattern},{recipientName:pattern}]}
-    const [data,total]=await Promise.all([Certificate.find(query).sort({issueDate:-1,_id:-1}).skip(skip).limit(limit),Certificate.countDocuments(query)]);
+    const [documents,total]=await Promise.all([Certificate.find(query).select('+nationalId +passportNumber').sort({issueDate:-1,_id:-1}).skip(skip).limit(limit),Certificate.countDocuments(query)]);
+    const data=documents.map(safeCertificate);
     res.json({success:true,count:data.length,total,page,limit,data});
   } catch (error) { next(error); }
 };
-exports.createCertificate=async(req,res,next)=>{try{let data;await withTransaction(async session=>{const payload=pick(req.body,editable);payload.status='active';payload.metadata=metadataFrom(req.body,req.user);[data]=await Certificate.create([payload],{session});await audit(req,'credential.create','Certificate',data._id,null,data.toObject(),{session})});res.status(201).json({success:true,data})}catch(error){next(error)}};
-exports.updateCertificate=async(req,res,next)=>{try{let data;await withTransaction(async session=>{data=await Certificate.findById(req.params.id).session(session);if(!data||data.status==='deleted')return;const before=data.toObject();data.set(pick(req.body,editable));const currentMetadata=data.metadata?.toObject?.()||{};data.metadata=metadataFrom({metadata:{...currentMetadata,...(req.body.metadata||{})},duration:req.body.duration,scheme:req.body.scheme,heldOn:req.body.heldOn,heldIn:req.body.heldIn,issuedBy:req.body.issuedBy},req.user);await data.save({session});await audit(req,'credential.update','Certificate',data._id,before,data.toObject(),{session})});if(!data)return res.status(404).json({success:false,message:'Credential not found'});res.json({success:true,data})}catch(error){next(error)}};
+exports.createCertificate=async(req,res,next)=>{try{let data;await withTransaction(async session=>{const payload=pick(req.body,editable);payload.status='active';payload.metadata=metadataFrom(req.body,req.user);[data]=await Certificate.create([payload],{session});await audit(req,'credential.create','Certificate',data._id,null,safeCertificate(data),{session})});res.status(201).json({success:true,data:safeCertificate(data)})}catch(error){next(error)}};
+exports.updateCertificate=async(req,res,next)=>{try{let data;await withTransaction(async session=>{data=await Certificate.findById(req.params.id).select('+nationalId +passportNumber').session(session);if(!data||data.status==='deleted')return;const before=safeCertificate(data);data.set(pick(req.body,editable));const currentMetadata=data.metadata?.toObject?.()||{};data.metadata=metadataFrom({metadata:{...currentMetadata,...(req.body.metadata||{})},duration:req.body.duration,scheme:req.body.scheme,heldOn:req.body.heldOn,heldIn:req.body.heldIn,issuedBy:req.body.issuedBy},req.user);await data.save({session});await audit(req,'credential.update','Certificate',data._id,before,safeCertificate(data),{session})});if(!data)return res.status(404).json({success:false,message:'Credential not found'});res.json({success:true,data:safeCertificate(data)})}catch(error){next(error)}};
 exports.regenerateCertificate=async(req,res,next)=>{try{let data;await withTransaction(async session=>{data=await Certificate.findOne({_id:req.params.id,status:{$nin:['deleted','archived']}}).session(session);if(!data)return;const before=data.toObject();data.verificationUrl='';data.qrCode=undefined;await data.save({session});await audit(req,'credential.regenerate','Certificate',data._id,before,{verificationUrl:data.verificationUrl},{session})});if(!data)return res.status(404).json({success:false,message:'Credential not found'});res.json({success:true,data})}catch(error){next(error)}};
 exports.bulkUploadCertificates = async (req, res, next) => {
   const session=await mongoose.startSession();

@@ -64,11 +64,13 @@ const AdminCertificates = () => {
   const [openQrDialog, setOpenQrDialog] = useState(false);
   const [selectedCertificate, setSelectedCertificate] = useState(null);
   const [users, setUsers] = useState([]);
-  const [credentials, setCredentials] = useState([]);
   const [formData, setFormData] = useState({
     userId: '',
     credentialReference: '',
     recipientName: '',
+    country: '',
+    nationalId: '',
+    passportNumber: '',
     credentialTitle: '',
     certificateLevel: '',
     grade: '',
@@ -184,6 +186,9 @@ const fetchCertificates = async (pageOverride) => {
       userId: cert.user?._id || '',
       credentialReference: cert.credentialReference || '',
       recipientName: cert.recipientName || cert.userName || '',
+      country: cert.country || '',
+      nationalId: '',
+      passportNumber: '',
       credentialTitle: cert.credentialTitle || '',
       certificateLevel: cert.certificateLevel || '',
       grade: cert.grade || '',
@@ -199,10 +204,8 @@ const fetchCertificates = async (pageOverride) => {
       expiryDate: cert.expiryDate ? new Date(cert.expiryDate).toISOString().split('T')[0] : ''
     });
     setOpenEditDialog(true);
-    // Fetch data asynchronously after opening dialog - errors are handled in fetchUsers/fetchCredentials
-    Promise.all([fetchUsers(), fetchCredentials()]).catch(err => {
+    Promise.resolve(fetchUsers()).catch(err => {
       reportError('frontend.error', err);
-      // User will already see error toasts from fetchUsers/fetchCredentials
     });
   };
 
@@ -213,6 +216,9 @@ const fetchCertificates = async (pageOverride) => {
       userId: '',
       credentialReference: '',
       recipientName: '',
+      country: '',
+      nationalId: '',
+      passportNumber: '',
       credentialTitle: '',
       certificateLevel: '',
       grade: '',
@@ -251,6 +257,9 @@ const fetchCertificates = async (pageOverride) => {
       // Add all optional fields if provided
       if (formData.credentialReference) data.credentialReference = formData.credentialReference;
       if (formData.recipientName) data.recipientName = formData.recipientName;
+      if (formData.country) data.country = formData.country;
+      if (formData.nationalId) data.nationalId = formData.nationalId;
+      if (formData.passportNumber) data.passportNumber = formData.passportNumber;
       if (formData.credentialTitle) data.credentialTitle = formData.credentialTitle;
       if (formData.certificateLevel) data.certificateLevel = formData.certificateLevel;
       if (formData.grade) data.grade = formData.grade;
@@ -359,21 +368,11 @@ const fetchCertificates = async (pageOverride) => {
     }
   };
 
-  const fetchCredentials = async () => {
-    try {
-      const response = await adminService.getAllCredentialsForEnrollment();
-      setCredentials(response.data || []);
-    } catch (error) {
-      reportError('frontend.error', error);
-      toast.error('Failed to fetch credentials');
-    }
-  };
 
   const handleOpenCreateDialog = () => {
     setOpenCreateDialog(true);
     // Fetch data asynchronously after opening dialog
-    // Errors are already handled in fetchUsers and fetchCredentials with toast messages
-    Promise.all([fetchUsers(), fetchCredentials()]);
+    Promise.resolve(fetchUsers());
   };
 
   const handleCloseCreateDialog = () => {
@@ -382,6 +381,9 @@ const fetchCertificates = async (pageOverride) => {
       userId: '',
       credentialReference: '',
       recipientName: '',
+      country: '',
+      nationalId: '',
+      passportNumber: '',
       credentialTitle: '',
       certificateLevel: '',
       grade: '',
@@ -405,9 +407,6 @@ const fetchCertificates = async (pageOverride) => {
     }));
   };
 
-  const getCredentialDisplayTitle = (credential) => {
-    return credential.title?.en || credential.title?.default || credential.title || 'Untitled Credential';
-  };
 
    const validateScore = (scoreString) => {
     // التحويل إلى نص لضمان عدم حدوث خطأ مع الأرقام
@@ -472,6 +471,9 @@ const fetchCertificates = async (pageOverride) => {
 
       // Add all optional fields if provided
       if (formData.recipientName) data.recipientName = formData.recipientName;
+      if (formData.country) data.country = formData.country;
+      if (formData.nationalId) data.nationalId = formData.nationalId;
+      if (formData.passportNumber) data.passportNumber = formData.passportNumber;
       if (formData.credentialTitle) data.credentialTitle = formData.credentialTitle;
       if (formData.certificateLevel) data.certificateLevel = formData.certificateLevel;
       if (formData.grade) data.grade = formData.grade;
@@ -753,24 +755,6 @@ const fetchCertificates = async (pageOverride) => {
                 </FormControl>
               </Grid>
 
-              {/* Credential (Optional) */}
-              <Grid item xs={12}>
-                <FormControl fullWidth>
-                  <InputLabel>Credential (Optional)</InputLabel>
-                  <Select
-                    value={formData.credentialReference}
-                    onChange={(e) => handleFormChange('credentialReference', e.target.value)}
-                    label="Credential (Optional)"
-                  >
-                    <MenuItem value="">Select Credential</MenuItem>
-                    {credentials.map((credential) => (
-                      <MenuItem key={credential._id} value={credential._id}>
-                        {getCredentialDisplayTitle(credential)}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Grid>
 
               {/* Recipient Name (Optional) */}
               <Grid item xs={12} md={6}>
@@ -780,6 +764,60 @@ const fetchCertificates = async (pageOverride) => {
                   value={formData.recipientName}
                   onChange={(e) => handleFormChange('recipientName', e.target.value)}
                   placeholder="Enter recipient name"
+                />
+              </Grid>
+
+              {/* Optional holder identity */}
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Country Code (Optional)"
+                  value={formData.country}
+                  onChange={(event) =>
+                    handleFormChange(
+                      'country',
+                      event.target.value.toUpperCase()
+                    )
+                  }
+                  placeholder="EG"
+                  inputProps={{ maxLength: 2 }}
+                  helperText="Two-letter ISO country code"
+                />
+              </Grid>
+
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="National ID (Optional)"
+                  value={formData.nationalId}
+                  onChange={(event) =>
+                    handleFormChange(
+                      'nationalId',
+                      event.target.value
+                    )
+                  }
+                  placeholder="Enter national ID"
+                  inputProps={{ maxLength: 32 }}
+                  helperText=
+                    "Public display shows only the last 4 characters"
+                />
+              </Grid>
+
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Passport Number (Optional)"
+                  value={formData.passportNumber}
+                  onChange={(event) =>
+                    handleFormChange(
+                      'passportNumber',
+                      event.target.value.toUpperCase()
+                    )
+                  }
+                  placeholder="Enter passport number"
+                  inputProps={{ maxLength: 32 }}
+                  helperText=
+                    "Public display shows only the last 3 characters"
                 />
               </Grid>
 
@@ -971,6 +1009,66 @@ const fetchCertificates = async (pageOverride) => {
                   placeholder="Enter recipient name"
                 />
               </Grid>
+
+                {/* Optional holder identity */}
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    fullWidth
+                    label="Country Code"
+                    value={formData.country}
+                    onChange={(event) =>
+                      handleFormChange(
+                        'country',
+                        event.target.value.toUpperCase()
+                      )
+                    }
+                    placeholder="EG"
+                    inputProps={{ maxLength: 2 }}
+                    helperText="Two-letter ISO country code"
+                  />
+                </Grid>
+
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    fullWidth
+                    label="New National ID (Optional)"
+                    value={formData.nationalId}
+                    onChange={(event) =>
+                      handleFormChange(
+                        'nationalId',
+                        event.target.value
+                      )
+                    }
+                    placeholder="Leave blank to keep current value"
+                    inputProps={{ maxLength: 32 }}
+                    helperText={
+                      selectedCertificate?.nationalIdMasked
+                        ? `Stored: ${selectedCertificate.nationalIdMasked}`
+                        : 'No national ID currently stored'
+                    }
+                  />
+                </Grid>
+
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    fullWidth
+                    label="New Passport Number (Optional)"
+                    value={formData.passportNumber}
+                    onChange={(event) =>
+                      handleFormChange(
+                        'passportNumber',
+                        event.target.value.toUpperCase()
+                      )
+                    }
+                    placeholder="Leave blank to keep current value"
+                    inputProps={{ maxLength: 32 }}
+                    helperText={
+                      selectedCertificate?.passportNumberMasked
+                        ? `Stored: ${selectedCertificate.passportNumberMasked}`
+                        : 'No passport number currently stored'
+                    }
+                  />
+                </Grid>
 
               {/* Credential or Program Title */}
               <Grid item xs={12} md={6}>
