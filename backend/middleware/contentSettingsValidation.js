@@ -40,26 +40,74 @@ const validateMultilingualField = (field) => [
 ];
 
 // Validate feature object
-const validateFeature = (location) => [
-  body(`${location}.*.icon`)
-    .optional()
-    .trim()
-    .escape()
-    .isLength({ min: 1, max: 50 })
-    .withMessage('Feature icon must be between 1 and 50 characters'),
-  body(`${location}.*.title`)
-    .optional()
-    .trim()
-    .escape()
-    .isLength({ min: 1, max: 200 })
-    .withMessage('Feature title must be between 1 and 200 characters'),
-  body(`${location}.*.description`)
-    .optional()
-    .trim()
-    .escape()
-    .isLength({ min: 1, max: 500 })
-    .withMessage('Feature description must be between 1 and 500 characters'),
-];
+const validateFeature = (location) => {
+  const validations = [
+    body(location)
+      .optional()
+      .isArray({
+        max: 12
+      })
+      .withMessage(
+        'Features must be an array '
+        + 'with at most 12 items'
+      ),
+
+    body(`${location}.*.icon`)
+      .optional()
+      .trim()
+      .escape()
+      .isLength({
+        min: 1,
+        max: 50
+      })
+      .withMessage(
+        'Feature icon must be between '
+        + '1 and 50 characters'
+      )
+  ];
+
+  for (const language of [
+    'en',
+    'ar',
+    'fr'
+  ]) {
+    validations.push(
+      body(
+        `${location}.*.title.${language}`
+      )
+        .optional()
+        .trim()
+        .escape()
+        .isLength({
+          min: 1,
+          max: 200
+        })
+        .withMessage(
+          `Feature title in ${language} `
+          + 'must be between '
+          + '1 and 200 characters'
+        ),
+
+      body(
+        `${location}.*.description.${language}`
+      )
+        .optional()
+        .trim()
+        .escape()
+        .isLength({
+          min: 1,
+          max: 500
+        })
+        .withMessage(
+          `Feature description in ${language} `
+          + 'must be between '
+          + '1 and 500 characters'
+        )
+    );
+  }
+
+  return validations;
+};
 
 // Validate home page content
 const validateHomeContent = [
