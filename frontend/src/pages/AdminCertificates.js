@@ -193,7 +193,7 @@ const fetchCertificates = async (pageOverride) => {
       certificateLevel: cert.certificateLevel || '',
       grade: cert.grade || '',
       score: cert.score || '',
-      assessorName: cert.metadata?.instructor || '',
+      assessorName: cert.assessorName || '',
       scheme: cert.metadata?.scheme || '',
       heldOn: cert.metadata?.heldOn ? new Date(cert.metadata.heldOn).toISOString().split('T')[0] : '',
       duration: cert.metadata?.duration || '',
@@ -821,11 +821,30 @@ const fetchCertificates = async (pageOverride) => {
                 />
               </Grid>
 
-              {/* Credential or Program Title (Optional) */}
+              {/* Credential or Program Title */}
+              {/* Credential Reference */}
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
-                  label="Credential or Program Title (Optional)"
+                  required
+                  label="Credential Reference"
+                  value={formData.credentialReference}
+                  onChange={(event) =>
+                    handleFormChange(
+                      'credentialReference',
+                      event.target.value.toUpperCase()
+                    )
+                  }
+                  placeholder="GD-PPF-2026-001"
+                  inputProps={{ maxLength: 120 }}
+                  helperText="Unique reference for this certificate"
+                />
+              </Grid>
+
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  label="Credential or Program Title"
                   value={formData.credentialTitle}
                   onChange={(e) => handleFormChange('credentialTitle', e.target.value)}
                   placeholder="Enter credential or program title"
@@ -878,11 +897,11 @@ const fetchCertificates = async (pageOverride) => {
                 />
               </Grid>
 
-              {/* Issuer / Assessor Name (Optional) */}
+              {/* Trainer / Assessor Name (Optional) */}
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
-                  label="Issuer / Assessor Name (Optional)"
+                  label="Trainer / Assessor Name (Optional)"
                   value={formData.assessorName}
                   onChange={(e) => handleFormChange('assessorName', e.target.value)}
                   placeholder="Enter issuer name"
@@ -1070,6 +1089,25 @@ const fetchCertificates = async (pageOverride) => {
                   />
                 </Grid>
 
+              {/* Credential Reference */}
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  required
+                  label="Credential Reference"
+                  value={formData.credentialReference}
+                  onChange={(event) =>
+                    handleFormChange(
+                      'credentialReference',
+                      event.target.value.toUpperCase()
+                    )
+                  }
+                  placeholder="GD-PPF-2026-001"
+                  inputProps={{ maxLength: 120 }}
+                  helperText="Must remain unique"
+                />
+              </Grid>
+
               {/* Credential or Program Title */}
               <Grid item xs={12} md={6}>
                 <TextField
@@ -1127,11 +1165,11 @@ const fetchCertificates = async (pageOverride) => {
                 />
               </Grid>
 
-              {/* Issuer / Assessor Name */}
+              {/* Trainer / Assessor Name */}
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
-                  label="Issuer / Assessor Name"
+                  label="Trainer / Assessor Name"
                   value={formData.assessorName}
                   onChange={(e) => handleFormChange('assessorName', e.target.value)}
                   placeholder="Enter issuer name"
