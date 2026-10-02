@@ -26,6 +26,37 @@ const CertificateSchema = new mongoose.Schema({
     type: String,
     required: false
   },
+
+  // Optional holder identity fields
+  country: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    maxlength: 2,
+    match: /^[A-Z]{2}$/,
+    required: false
+  },
+
+  nationalId: {
+    type: String,
+    trim: true,
+    minlength: 4,
+    maxlength: 32,
+    match: /^[A-Za-z0-9-]+$/,
+    select: false,
+    required: false
+  },
+
+  passportNumber: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    minlength: 3,
+    maxlength: 32,
+    match: /^[A-Z0-9-]+$/,
+    select: false,
+    required: false
+  },
   certificateType: { type: String, enum: ['training','professional','trainer_accreditation','consultant_accreditation','attendance','achievement','experience','other'], default: 'professional' },
   source: { type: String, enum: ['green','moodle','manual','partner','external'], default: 'green' },
   externalReference: { externalCertificateId: String, externalVerificationUrl: String },

@@ -1,15 +1,16 @@
 const Certificate=require('../models/Certificate');
 const Trainer=require('../models/Trainer');
 const Consultant=require('../models/Consultant');
+const maskIdentifier=require('../utils/maskIdentifier');
 
 const certificateStatus=certificate=>certificate.expiryDate&&certificate.expiryDate<new Date()&&certificate.status==='active'?'expired':certificate.status;
 
 exports.verifyCertificate=async(req,res,next)=>{try{
   const query={certificateId:req.params.certificateId,status:{$nin:['deleted','archived','draft']}};
-  const certificate=await Certificate.findOne(query).select('certificateId certificateType source recipientName userName credentialTitle credentialReference certificateLevel traineeName courseTitle issueDate expiryDate status metadata.issuedBy metadata.scheme');
+  const certificate=await Certificate.findOne(query).select('certificateId certificateType source recipientName userName credentialTitle credentialReference certificateLevel traineeName courseTitle country +nationalId +passportNumber issueDate expiryDate status metadata.issuedBy metadata.scheme');
   if(!certificate)return res.status(404).json({success:false,verified:false,status:'not_found',message:'Credential not found'});
   const status=certificateStatus(certificate),verified=status==='active';
-  const data={certificateId:certificate.certificateId,credentialType:certificate.certificateType,source:certificate.source,recipientName:certificate.recipientName||certificate.traineeName||certificate.userName,credentialTitle:certificate.credentialTitle||certificate.courseTitle,credentialReference:certificate.credentialReference,credentialLevel:certificate.certificateLevel,issueDate:certificate.issueDate,expiryDate:certificate.expiryDate,status,issuer:certificate.metadata?.issuedBy,scheme:certificate.metadata?.scheme};
+  const data={certificateId:certificate.certificateId,credentialType:certificate.certificateType,source:certificate.source,recipientName:certificate.recipientName||certificate.traineeName||certificate.userName,credentialTitle:certificate.credentialTitle||certificate.courseTitle,credentialReference:certificate.credentialReference,credentialLevel:certificate.certificateLevel,country:certificate.country,nationalIdMasked:maskIdentifier(certificate.nationalId,4),passportNumberMasked:maskIdentifier(certificate.passportNumber,3),issueDate:certificate.issueDate,expiryDate:certificate.expiryDate,status,issuer:certificate.metadata?.issuedBy,scheme:certificate.metadata?.scheme};
   Object.keys(data).forEach(key=>data[key]===undefined&&delete data[key]);
   res.json({success:true,verified,status,message:verified?'Credential is valid':`Credential is ${status}`,data});
 }catch(error){next(error)}};

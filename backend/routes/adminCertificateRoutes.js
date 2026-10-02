@@ -2,6 +2,11 @@ const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/auth');
 const {
+  validateCertificateIdentity
+} = require(
+  '../middleware/certificateIdentityValidation'
+);
+const {
   getAllCertificates,
   createCertificate,
   updateCertificate,
@@ -23,13 +28,19 @@ router.use(authorize('admin', 'super_admin'));
 // Certificate management
 router.route('/')
   .get(getAllCertificates)
-  .post(createCertificate);
+  .post(
+    validateCertificateIdentity,
+    createCertificate
+  );
 
 router.post('/bulk', bulkUploadCertificates);
 router.get('/export', exportCertificates);
 
 router.route('/:id')
-  .put(updateCertificate)
+  .put(
+    validateCertificateIdentity,
+    updateCertificate
+  )
   .delete(deleteCertificate);
 
 router.post('/:id/regenerate', regenerateCertificate);

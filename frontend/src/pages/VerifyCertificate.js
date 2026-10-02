@@ -176,6 +176,58 @@ const VerifyCertificate = () => {
                   </Grid>
                 )}
 
+                  {/* Optional holder identity */}
+                  {certificate.country && (
+                    <Grid item xs={12} sm={4}>
+                      <Typography
+                        variant="subtitle2"
+                        color="text.secondary"
+                      >
+                        Country
+                      </Typography>
+                      <Typography
+                        variant="body1"
+                        fontWeight="medium"
+                      >
+                        {certificate.country}
+                      </Typography>
+                    </Grid>
+                  )}
+
+                  {certificate.nationalIdMasked && (
+                    <Grid item xs={12} sm={4}>
+                      <Typography
+                        variant="subtitle2"
+                        color="text.secondary"
+                      >
+                        National ID
+                      </Typography>
+                      <Typography
+                        variant="body1"
+                        fontWeight="medium"
+                      >
+                        {certificate.nationalIdMasked}
+                      </Typography>
+                    </Grid>
+                  )}
+
+                  {certificate.passportNumberMasked && (
+                    <Grid item xs={12} sm={4}>
+                      <Typography
+                        variant="subtitle2"
+                        color="text.secondary"
+                      >
+                        Passport Number
+                      </Typography>
+                      <Typography
+                        variant="body1"
+                        fontWeight="medium"
+                      >
+                        {certificate.passportNumberMasked}
+                      </Typography>
+                    </Grid>
+                  )}
+
                 {/* Credential or Program Title */}
                 {certificate.credentialTitle && (
                   <Grid item xs={12}>
