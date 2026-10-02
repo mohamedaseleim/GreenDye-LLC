@@ -152,33 +152,109 @@ const AdminContentSettings = () => {
     });
   };
 
-  const handleFeatureChange = (section, index, field, value) => {
-    const newFeatures = [...settings[section].features];
-    newFeatures[index] = {
-      ...newFeatures[index],
-      [field]: value,
+  const handleFeatureChange = (
+    section,
+    index,
+    field,
+    value,
+    language = null
+  ) => {
+    const sectionSettings =
+      Reflect.get(settings, section);
+
+    const newFeatures = [
+      ...sectionSettings.features
+    ];
+
+    const feature = {
+      ...newFeatures[index]
     };
-    setSettings({
-      ...settings,
-      [section]: {
-        ...settings[section],
-        features: newFeatures,
-      },
+
+    if (language) {
+      const localizedField = {
+        ...(Reflect.get(feature, field) || {})
+      };
+
+      Reflect.set(
+        localizedField,
+        language,
+        value
+      );
+
+      Reflect.set(
+        feature,
+        field,
+        localizedField
+      );
+    } else {
+      Reflect.set(
+        feature,
+        field,
+        value
+      );
+    }
+
+    newFeatures[index] = feature;
+
+    setSettings(previous => {
+      const previousSection =
+        Reflect.get(previous, section);
+
+      const next = {
+        ...previous
+      };
+
+      Reflect.set(
+        next,
+        section,
+        {
+          ...previousSection,
+          features: newFeatures
+        }
+      );
+
+      return next;
     });
   };
 
+
   const addFeature = (section) => {
-    setSettings({
-      ...settings,
-      [section]: {
-        ...settings[section],
-        features: [
-          ...settings[section].features,
-          { icon: 'School', title: '', description: '' },
-        ],
-      },
+    setSettings(previous => {
+      const previousSection =
+        Reflect.get(previous, section);
+
+      const next = {
+        ...previous
+      };
+
+      Reflect.set(
+        next,
+        section,
+        {
+          ...previousSection,
+          features: [
+            ...previousSection.features,
+            {
+              icon: 'People',
+              title: {
+                en: '',
+                ar: '',
+                fr: ''
+              },
+              description: {
+                en: '',
+                ar: '',
+                fr: ''
+              }
+            }
+          ]
+        }
+      );
+
+      return next;
     });
   };
+
 
   const removeFeature = (section, index) => {
     const newFeatures = settings[section].features.filter((_, i) => i !== index);
@@ -425,11 +501,22 @@ const AdminContentSettings = () => {
                       <Grid item xs={12} sm={8}>
                         <TextField
                           fullWidth
-                          label="Title"
-                          value={feature.title}
-                          onChange={(e) =>
-                            handleFeatureChange('homePage', index, 'title', e.target.value)
-                          }
+                            label={`Title (${languages[langTab].label})`}
+                            value={
+                              Reflect.get(
+                                feature.title || {},
+                                languages[langTab].code
+                              ) || ''
+                            }
+                            onChange={(event) =>
+                              handleFeatureChange(
+                                'homePage',
+                                index,
+                                'title',
+                                event.target.value,
+                                languages[langTab].code
+                              )
+                            }
                         />
                       </Grid>
                       <Grid item xs={12}>
@@ -437,11 +524,22 @@ const AdminContentSettings = () => {
                           fullWidth
                           multiline
                           rows={2}
-                          label="Description"
-                          value={feature.description}
-                          onChange={(e) =>
-                            handleFeatureChange('homePage', index, 'description', e.target.value)
-                          }
+                            label={`Description (${languages[langTab].label})`}
+                            value={
+                              Reflect.get(
+                                feature.description || {},
+                                languages[langTab].code
+                              ) || ''
+                            }
+                            onChange={(event) =>
+                              handleFeatureChange(
+                                'homePage',
+                                index,
+                                'description',
+                                event.target.value,
+                                languages[langTab].code
+                              )
+                            }
                         />
                       </Grid>
                     </Grid>
@@ -549,11 +647,22 @@ const AdminContentSettings = () => {
                       <Grid item xs={12} sm={8}>
                         <TextField
                           fullWidth
-                          label="Title"
-                          value={feature.title}
-                          onChange={(e) =>
-                            handleFeatureChange('aboutPage', index, 'title', e.target.value)
-                          }
+                            label={`Title (${languages[langTab].label})`}
+                            value={
+                              Reflect.get(
+                                feature.title || {},
+                                languages[langTab].code
+                              ) || ''
+                            }
+                            onChange={(event) =>
+                              handleFeatureChange(
+                                'aboutPage',
+                                index,
+                                'title',
+                                event.target.value,
+                                languages[langTab].code
+                              )
+                            }
                         />
                       </Grid>
                       <Grid item xs={12}>
@@ -561,11 +670,22 @@ const AdminContentSettings = () => {
                           fullWidth
                           multiline
                           rows={2}
-                          label="Description"
-                          value={feature.description}
-                          onChange={(e) =>
-                            handleFeatureChange('aboutPage', index, 'description', e.target.value)
-                          }
+                            label={`Description (${languages[langTab].label})`}
+                            value={
+                              Reflect.get(
+                                feature.description || {},
+                                languages[langTab].code
+                              ) || ''
+                            }
+                            onChange={(event) =>
+                              handleFeatureChange(
+                                'aboutPage',
+                                index,
+                                'description',
+                                event.target.value,
+                                languages[langTab].code
+                              )
+                            }
                         />
                       </Grid>
                     </Grid>
