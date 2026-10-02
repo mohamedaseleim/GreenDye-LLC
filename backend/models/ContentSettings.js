@@ -16,6 +16,16 @@ const contentSettingsSchema=new mongoose.Schema({
     ]}
   },
   aboutPage:{
+    heroTitle:localized(
+      'Global Consultancy, Professional Excellence, and Sustainable Impact',
+      'استشارات عالمية وتميز مهني وأثر مستدام',
+      'Conseil international, excellence professionnelle et impact durable'
+    ),
+    heroSubtitle:localized(
+      'Practical consulting, professional accreditation, and structured project solutions for individuals, organizations, companies, and factories worldwide.',
+      'حلول عملية في الاستشارات والاعتماد المهني وتنفيذ المشروعات للأفراد والمؤسسات والشركات والمصانع حول العالم.',
+      'Des solutions pratiques de conseil, d’accréditation professionnelle et de réalisation structurée de projets pour les particuliers, les organisations, les entreprises et les usines du monde entier.'
+    ),
     mission:localized('We help individuals and organizations improve performance through practical consultancy, professional accreditation, and disciplined project delivery. Training programs are delivered through our independent Moodle platform.','نساعد الأفراد والمؤسسات على تحسين الأداء من خلال الاستشارات العملية والاعتماد المهني والتنفيذ المنضبط للمشروعات. وتُقدم البرامج التدريبية عبر منصة Moodle المستقلة.','Nous aidons les personnes et les organisations à améliorer leurs performances grâce au conseil pratique, à l’accréditation professionnelle et à une réalisation rigoureuse des projets. Les formations sont dispensées sur notre plateforme Moodle indépendante.'),
     vision:localized('To be a trusted international partner for organizational transformation, professional capability, and sustainable operational excellence.','أن نكون شريكًا دوليًا موثوقًا للتحول المؤسسي وبناء القدرات المهنية والتميز التشغيلي المستدام.','Être un partenaire international de confiance pour la transformation organisationnelle, les capacités professionnelles et l’excellence opérationnelle durable.'),
     features:{type:[featureSchema],default:()=>[

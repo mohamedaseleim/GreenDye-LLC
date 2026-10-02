@@ -75,12 +75,32 @@ exports.updateHomeContent = async (req, res) => {
 // @access  Private/Admin
 exports.updateAboutContent = async (req, res) => {
   try {
-    const { mission, vision, features } = req.body;
+    const {
+      heroTitle,
+      heroSubtitle,
+      mission,
+      vision,
+      features
+    } = req.body;
 
     const settings = await getOrCreateSettings();
 
     // Update about page content
     // Input is already sanitized by express-validator middleware
+    if (heroTitle) {
+      settings.aboutPage.heroTitle = {
+        ...settings.aboutPage.heroTitle,
+        ...heroTitle,
+      };
+    }
+
+    if (heroSubtitle) {
+      settings.aboutPage.heroSubtitle = {
+        ...settings.aboutPage.heroSubtitle,
+        ...heroSubtitle,
+      };
+    }
+
     if (mission) {
       settings.aboutPage.mission = {
         ...settings.aboutPage.mission,

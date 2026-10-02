@@ -119,6 +119,8 @@ const validateHomeContent = [
 
 // Validate about page content
 const validateAboutContent = [
+  ...validateMultilingualField('heroTitle'),
+  ...validateMultilingualField('heroSubtitle'),
   ...validateMultilingualField('mission'),
   ...validateMultilingualField('vision'),
   ...validateFeature('features'),

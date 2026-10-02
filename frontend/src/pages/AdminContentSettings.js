@@ -283,6 +283,8 @@ const AdminContentSettings = () => {
       } else if (activeTab === 1) {
         // Save About Page
         response = await adminService.updateAboutContent({
+          heroTitle: settings.aboutPage.heroTitle,
+          heroSubtitle: settings.aboutPage.heroSubtitle,
           mission: settings.aboutPage.mission,
           vision: settings.aboutPage.vision,
           features: settings.aboutPage.features,
@@ -565,6 +567,55 @@ const AdminContentSettings = () => {
                 <Tab key={lang.code} label={lang.label} />
               ))}
             </Tabs>
+          </Box>
+
+          {/* About Header */}
+          <Box mb={4}>
+            <Typography variant="h6" gutterBottom>
+              About Header
+            </Typography>
+
+            <Grid container spacing={2}>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label={`About Title (${languages[langTab].label})`}
+                  value={
+                    settings.aboutPage.heroTitle?.[
+                      languages[langTab].code
+                    ] || ''
+                  }
+                  onChange={(event) =>
+                    handleAboutChange(
+                      'heroTitle',
+                      languages[langTab].code,
+                      event.target.value
+                    )
+                  }
+                />
+              </Grid>
+
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  multiline
+                  rows={3}
+                  label={`About Subtitle (${languages[langTab].label})`}
+                  value={
+                    settings.aboutPage.heroSubtitle?.[
+                      languages[langTab].code
+                    ] || ''
+                  }
+                  onChange={(event) =>
+                    handleAboutChange(
+                      'heroSubtitle',
+                      languages[langTab].code,
+                      event.target.value
+                    )
+                  }
+                />
+              </Grid>
+            </Grid>
           </Box>
 
           {/* Mission and Vision */}
