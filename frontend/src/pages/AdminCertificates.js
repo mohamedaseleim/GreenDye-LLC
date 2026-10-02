@@ -71,6 +71,7 @@ const AdminCertificates = () => {
     country: '',
     nationalId: '',
     passportNumber: '',
+      clearFields: [],
     credentialTitle: '',
     certificateLevel: '',
     grade: '',
@@ -189,6 +190,7 @@ const fetchCertificates = async (pageOverride) => {
       country: cert.country || '',
       nationalId: '',
       passportNumber: '',
+      clearFields: [],
       credentialTitle: cert.credentialTitle || '',
       certificateLevel: cert.certificateLevel || '',
       grade: cert.grade || '',
@@ -219,6 +221,7 @@ const fetchCertificates = async (pageOverride) => {
       country: '',
       nationalId: '',
       passportNumber: '',
+      clearFields: [],
       credentialTitle: '',
       certificateLevel: '',
       grade: '',
@@ -253,6 +256,10 @@ const fetchCertificates = async (pageOverride) => {
 
       // Prepare data - only include fields that have values
       const data = {};
+
+      if (formData.clearFields?.length) {
+        data.clearFields = formData.clearFields;
+      }
 
       // Add all optional fields if provided
       if (formData.credentialReference) data.credentialReference = formData.credentialReference;
@@ -384,6 +391,7 @@ const fetchCertificates = async (pageOverride) => {
       country: '',
       nationalId: '',
       passportNumber: '',
+      clearFields: [],
       credentialTitle: '',
       certificateLevel: '',
       grade: '',
@@ -1088,6 +1096,70 @@ const fetchCertificates = async (pageOverride) => {
                     }
                   />
                 </Grid>
+
+              {/* Explicit optional-value clearing */}
+              <Grid item xs={12}>
+                <FormControl fullWidth>
+                  <InputLabel>Clear stored values</InputLabel>
+                  <Select
+                    multiple
+                    value={formData.clearFields}
+                    onChange={(event) =>
+                      handleFormChange(
+                        'clearFields',
+                        event.target.value
+                      )
+                    }
+                    label="Clear stored values"
+                  >
+                    <MenuItem value="assessorName">
+                      Trainer / Assessor Name
+                    </MenuItem>
+                    <MenuItem value="country">
+                      Country
+                    </MenuItem>
+                    <MenuItem value="nationalId">
+                      National ID
+                    </MenuItem>
+                    <MenuItem value="passportNumber">
+                      Passport Number
+                    </MenuItem>
+                    <MenuItem value="certificateLevel">
+                      Certificate Level
+                    </MenuItem>
+                    <MenuItem value="grade">
+                      Grade
+                    </MenuItem>
+                    <MenuItem value="score">
+                      Score
+                    </MenuItem>
+                    <MenuItem value="scheme">
+                      Scheme
+                    </MenuItem>
+                    <MenuItem value="heldOn">
+                      Held On
+                    </MenuItem>
+                    <MenuItem value="duration">
+                      Duration
+                    </MenuItem>
+                    <MenuItem value="heldIn">
+                      Held In
+                    </MenuItem>
+                    <MenuItem value="completionDate">
+                      Completion Date
+                    </MenuItem>
+                  </Select>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ mt: 0.5, ml: 1.5 }}
+                  >
+                    Selected values are permanently cleared
+                    when Update is pressed. Empty fields alone
+                    keep their stored values.
+                  </Typography>
+                </FormControl>
+              </Grid>
 
               {/* Credential Reference */}
               <Grid item xs={12} md={6}>
