@@ -70,7 +70,7 @@ const CertificateSchema = new mongoose.Schema({
   // Dates
   completionDate: {
     type: Date,
-    default: Date.now
+    required: false
   },
   issueDate: {
     type: Date,
