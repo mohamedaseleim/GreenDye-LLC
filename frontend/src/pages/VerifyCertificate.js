@@ -286,14 +286,14 @@ const VerifyCertificate = () => {
                   </Typography>
                 </Grid>
 
-                {/* Issuer / Assessor Name */}
-                {certificate.tutorName && (
+                {/* Trainer / Assessor */}
+                {certificate.assessorName && (
                   <Grid item xs={12} sm={6}>
                     <Typography variant="subtitle2" color="text.secondary">
-                      Issuer / Assessor Name
+                      Trainer / Assessor
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
-                      {certificate.tutorName}
+                      {certificate.assessorName}
                     </Typography>
                   </Grid>
                 )}
