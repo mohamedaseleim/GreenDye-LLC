@@ -15,9 +15,7 @@ const maskIdentifier = (
   );
 
   if (normalized.length <= visible) {
-    return '*'.repeat(
-      normalized.length
-    );
+    return normalized;
   }
 
   return (
