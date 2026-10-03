@@ -104,7 +104,7 @@ const VerifyTrainer = () => {
     <Container maxWidth="md">
       <Box sx={{ py: 4 }}>
         <Typography variant="h3" gutterBottom align="center">
-          Trainer Verification
+          Consultant/Trainer Verification
         </Typography>
         <Typography variant="body1" color="text.secondary" align="center" sx={{ mb: 4 }}>
           Enter a Trainer ID or scan a QR code to verify a trainer's credentials

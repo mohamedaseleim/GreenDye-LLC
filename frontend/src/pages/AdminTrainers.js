@@ -310,7 +310,7 @@ const AdminTrainers = () => {
     try {
       const requestData = {
         verificationStatus: createFormData.verificationStatus,
-        userId: createFormData.userId,
+        user: createFormData.userId,
         fullName: createFormData.fullName,
         commissionRate: createFormData.commissionRate !== '' && createFormData.commissionRate !== null 
           ? parseFloat(createFormData.commissionRate) 
