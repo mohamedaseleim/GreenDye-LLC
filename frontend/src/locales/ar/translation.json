@@ -268,5 +268,22 @@
   "daily": "باليوم",
   "remote": "عن بُعد",
   "onsite": "في الموقع",
-  "hybrid": "هجين"
+  "hybrid": "هجين",
+  "contactMessagesDescription": "مراجعة رسائل التواصل وتحديث حالتها وإضافة ملاحظات إدارية داخلية.",
+  "contactMessagesLoadError": "تعذر تحميل رسائل التواصل.",
+  "contactMessageSaved": "تم تحديث رسالة التواصل بنجاح.",
+  "contactMessageSaveError": "تعذر تحديث رسالة التواصل.",
+  "contactMessageDeleted": "تم حذف رسالة التواصل بنجاح.",
+  "contactMessageDeleteError": "تعذر حذف رسالة التواصل.",
+  "deleteContactMessageConfirm": "هل تريد حذف رسالة التواصل «{{subject}}» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.",
+  "noContactMessages": "لا توجد رسائل تواصل.",
+  "noSubject": "بدون موضوع",
+  "administrativeNotes": "ملاحظات إدارية",
+  "administrativeNotesCharacterCount": "{{count}} من 3000 حرف",
+  "saveStatusAndNotes": "حفظ الحالة والملاحظات",
+  "deleting": "جارٍ الحذف...",
+  "contactStatus_new": "جديدة",
+  "contactStatus_in_progress": "قيد المتابعة",
+  "contactStatus_resolved": "تم الحل",
+  "contactStatus_spam": "رسالة مزعجة"
 }

@@ -268,5 +268,22 @@
   "daily": "Daily",
   "remote": "Remote",
   "onsite": "On-site",
-  "hybrid": "Hybrid"
+  "hybrid": "Hybrid",
+  "contactMessagesDescription": "Review contact messages, update their status, and keep internal administrative notes.",
+  "contactMessagesLoadError": "Unable to load contact messages.",
+  "contactMessageSaved": "The contact message was updated successfully.",
+  "contactMessageSaveError": "Unable to update the contact message.",
+  "contactMessageDeleted": "The contact message was deleted successfully.",
+  "contactMessageDeleteError": "Unable to delete the contact message.",
+  "deleteContactMessageConfirm": "Permanently delete the contact message “{{subject}}”? This action cannot be undone.",
+  "noContactMessages": "There are no contact messages.",
+  "noSubject": "No subject",
+  "administrativeNotes": "Administrative notes",
+  "administrativeNotesCharacterCount": "{{count}} of 3000 characters",
+  "saveStatusAndNotes": "Save status and notes",
+  "deleting": "Deleting...",
+  "contactStatus_new": "New",
+  "contactStatus_in_progress": "In progress",
+  "contactStatus_resolved": "Resolved",
+  "contactStatus_spam": "Spam"
 }
