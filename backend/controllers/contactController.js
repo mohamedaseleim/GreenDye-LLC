@@ -47,12 +47,96 @@ exports.getContactMessages = async (req, res, next) => {
 exports.updateContactMessage = async (req, res, next) => {
   try {
     const allowed = {};
-    if (req.body.status) allowed.status = req.body.status;
-    if (req.body.adminNotes !== undefined) allowed.adminNotes = clean(req.body.adminNotes);
-    if (allowed.status === 'resolved') allowed.resolvedAt = new Date();
+    const validStatuses = ['new', 'in_progress', 'resolved', 'spam'];
+
+    if (req.body.status !== undefined) {
+      if (!validStatuses.includes(req.body.status)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid contact message status'
+        });
+      }
+
+      allowed.status = req.body.status;
+      allowed.resolvedAt =
+        req.body.status === 'resolved'
+          ? new Date()
+          : null;
+    }
+
+    if (req.body.adminNotes !== undefined) {
+      if (
+        req.body.adminNotes !== null
+        && typeof req.body.adminNotes !== 'string'
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Administrative notes must be a string'
+        });
+      }
+
+      allowed.adminNotes = clean(req.body.adminNotes);
+
+      if (allowed.adminNotes.length > 3000) {
+        return res.status(400).json({
+          success: false,
+          message: 'Administrative notes exceed 3000 characters'
+        });
+      }
+    }
+
+    if (
+      !Object.prototype.hasOwnProperty.call(allowed, 'status')
+      && !Object.prototype.hasOwnProperty.call(allowed, 'adminNotes')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'No supported contact message fields were provided'
+      });
+    }
+
     allowed.assignedTo = req.user._id;
-    const data = await ContactMessage.findByIdAndUpdate(req.params.id, allowed, { new: true, runValidators: true });
-    if (!data) return res.status(404).json({ success: false, message: 'Contact message not found' });
+
+    const data = await ContactMessage.findByIdAndUpdate(
+      req.params.id,
+      { $set: allowed },
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+
+    if (!data) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contact message not found'
+      });
+    }
+
     res.json({ success: true, data });
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.deleteContactMessage = async (req, res, next) => {
+  try {
+    const data = await ContactMessage.findById(req.params.id);
+
+    if (!data) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contact message not found'
+      });
+    }
+
+    await data.deleteOne();
+
+    res.json({
+      success: true,
+      message: 'Contact message deleted successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
 };

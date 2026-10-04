@@ -268,5 +268,22 @@
   "daily": "Journalier",
   "remote": "À distance",
   "onsite": "Sur site",
-  "hybrid": "Hybride"
+  "hybrid": "Hybride",
+  "contactMessagesDescription": "Consulter les messages de contact, mettre à jour leur statut et conserver des notes administratives internes.",
+  "contactMessagesLoadError": "Impossible de charger les messages de contact.",
+  "contactMessageSaved": "Le message de contact a été mis à jour avec succès.",
+  "contactMessageSaveError": "Impossible de mettre à jour le message de contact.",
+  "contactMessageDeleted": "Le message de contact a été supprimé avec succès.",
+  "contactMessageDeleteError": "Impossible de supprimer le message de contact.",
+  "deleteContactMessageConfirm": "Supprimer définitivement le message de contact « {{subject}} » ? Cette action est irréversible.",
+  "noContactMessages": "Aucun message de contact.",
+  "noSubject": "Sans objet",
+  "administrativeNotes": "Notes administratives",
+  "administrativeNotesCharacterCount": "{{count}} caractères sur 3000",
+  "saveStatusAndNotes": "Enregistrer le statut et les notes",
+  "deleting": "Suppression...",
+  "contactStatus_new": "Nouveau",
+  "contactStatus_in_progress": "En cours",
+  "contactStatus_resolved": "Résolu",
+  "contactStatus_spam": "Indésirable"
 }
