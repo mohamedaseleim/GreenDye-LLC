@@ -45,3 +45,11 @@ Options -Indexes
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json
 </IfModule>
+
+# Always revalidate the app shell so visitors get new releases right away.
+# Hashed files under /static/ keep their normal caching.
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|service-worker\.js|manifest\.json|asset-manifest\.json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
