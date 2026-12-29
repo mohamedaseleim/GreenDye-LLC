@@ -81,7 +81,7 @@ export default function ConsultationRequest() {
     const inquiryLink = serviceSlug ? `/alerts?service=${encodeURIComponent(serviceSlug)}` : '/alerts';
     return (
       <Container sx={{ py: 6, maxWidth: 'md' }}>
-        <Typography variant="h3" gutterBottom>{t('consultationRequest')}</Typography>
+        <Typography variant="h3" component="h1" gutterBottom>{t('consultationRequest')}</Typography>
         {urlService && (
           <Alert severity="info" sx={{ mb: 2 }}>
             {t('selectedService', { name: localized(urlService.name, language) })}
@@ -104,7 +104,7 @@ export default function ConsultationRequest() {
 
   return (
     <Container sx={{ py: 6, maxWidth: 'md' }}>
-      <Typography variant="h3" gutterBottom>{t('consultationRequest')}</Typography>
+      <Typography variant="h3" component="h1" gutterBottom>{t('consultationRequest')}</Typography>
       {msg && <Alert sx={{ mb: 2 }}>{msg}</Alert>}
       {servicesStatus === 'error' && <Alert severity="warning" sx={{ mb: 2 }}>{t('servicesLoadError')}</Alert>}
       <Stack component="form" spacing={2} onSubmit={submit}>

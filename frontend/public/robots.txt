@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /trainer/
+Disallow: /projects
+Disallow: /proposals
+Disallow: /reset-password/
+Disallow: /verify-email/
+
+Sitemap: https://consulting.greendye.org/sitemap.xml

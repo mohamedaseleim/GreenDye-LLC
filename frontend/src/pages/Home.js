@@ -128,6 +128,7 @@ export default function Home() {
         <Container>
           <Typography
             variant="h2"
+            component="h1"
             fontWeight="bold"
           >
             {heroTitle}

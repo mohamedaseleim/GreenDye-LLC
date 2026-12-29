@@ -24,8 +24,16 @@ import {
   Link as RouterLink
 } from 'react-router-dom';
 
+import {
+  useTranslation
+} from 'react-i18next';
+
 import apiClient from
   '../services/apiClient';
+
+import {
+  localized
+} from '../utils/localizedContent';
 
 const SMS_CONSENT_TEXT = [
   'I agree to receive recurring SMS text messages ',
@@ -49,6 +57,11 @@ const initialForm = Object.freeze({
 });
 
 const PublicInquiry = () => {
+  const {
+    t,
+    i18n
+  } = useTranslation();
+
   const startedAtRef = useRef(Date.now());
 
   const [
@@ -84,16 +97,16 @@ const PublicInquiry = () => {
     apiClient
       .get(`/consulting/services/${slug}`)
       .then(response => {
-        const name = response?.data?.data?.name;
-        const serviceName = typeof name === 'string'
-          ? name
-          : (name?.en || name?.ar || name?.fr || '');
+        const serviceName = localized(
+          response?.data?.data?.name,
+          i18n.language
+        );
 
         if (!active || !serviceName) {
           return;
         }
 
-        const prefix = `Service: ${serviceName}\n\n`;
+        const prefix = `${t('inq_servicePrefix', { name: serviceName })}\n\n`;
 
         // Keep anything the visitor typed before the lookup finished.
         setForm(previous => (
@@ -110,6 +123,8 @@ const PublicInquiry = () => {
     return () => {
       active = false;
     };
+    // Run once on page load; the language at that moment picks the prefix.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleTextChange = event => {
@@ -166,10 +181,7 @@ const PublicInquiry = () => {
         severity: 'success',
         message:
           response?.data?.message
-          || (
-            'Your service request '
-            + 'has been submitted.'
-          )
+          || t('inq_success')
       });
 
       setForm({
@@ -183,10 +195,7 @@ const PublicInquiry = () => {
         severity: 'error',
         message:
           error?.response?.data?.message
-          || (
-            'Unable to submit your request. '
-            + 'Please try again.'
-          )
+          || t('inq_error')
       });
     } finally {
       setSubmitting(false);
@@ -204,7 +213,8 @@ const PublicInquiry = () => {
       }}
     >
       <Paper
-        component="main"
+        // The page layout already provides <main>; avoid nesting a second one.
+        component="section"
         variant="outlined"
         sx={{
           p: {
@@ -222,7 +232,7 @@ const PublicInquiry = () => {
               color="primary.main"
               fontWeight={700}
             >
-              GreenDye Consulting
+              {t('inq_brand')}
             </Typography>
 
             <Typography
@@ -230,14 +240,13 @@ const PublicInquiry = () => {
               component="h1"
               gutterBottom
             >
-              Service Request and Optional SMS Consent
+              {t('inq_title')}
             </Typography>
 
             <Typography
               color="text.secondary"
             >
-              Submit a service request directly to GreenDye.
-              No account or sign-in is required.
+              {t('inq_intro')}
             </Typography>
           </Box>
 
@@ -260,7 +269,7 @@ const PublicInquiry = () => {
               <TextField
                 id="full-name"
                 name="fullName"
-                label="Full Name"
+                label={t('inq_fullName')}
                 value={form.fullName}
                 onChange={handleTextChange}
                 autoComplete="name"
@@ -277,7 +286,7 @@ const PublicInquiry = () => {
                   id="phone"
                   name="phone"
                   type="tel"
-                  label="Phone Number with Country Code"
+                  label={t('inq_phone')}
                   placeholder="+1 202 555 0123"
                   value={form.phone}
                   onChange={handleTextChange}
@@ -292,19 +301,14 @@ const PublicInquiry = () => {
                 />
 
                 <FormHelperText>
-                  Include the international country code,
-                  beginning with +. The phone number is
-                  collected to process and respond to your
-                  service request. Providing a phone number
-                  does not constitute consent to receive
-                  SMS messages.
+                  {t('inq_phoneHelp')}
                 </FormHelperText>
               </Box>
 
               <TextField
                 id="service-request"
                 name="request"
-                label="Service Request"
+                label={t('inq_request')}
                 value={form.request}
                 onChange={handleTextChange}
                 multiline
@@ -313,10 +317,7 @@ const PublicInquiry = () => {
                   minLength: 10,
                   maxLength: 5000
                 }}
-                helperText={
-                  'Do not include passwords, payment card '
-                  + 'details, or authentication credentials.'
-                }
+                helperText={t('inq_requestHelp')}
                 required
                 fullWidth
               />
@@ -362,7 +363,7 @@ const PublicInquiry = () => {
                     px: 1
                   }}
                 >
-                  SMS Messaging Consent - Optional
+                  {t('inq_smsLegend')}
                 </Typography>
 
                 <FormGroup>
@@ -382,7 +383,7 @@ const PublicInquiry = () => {
                         }
                         inputProps={{
                           'aria-label':
-                            'Optional SMS messaging consent'
+                            t('inq_smsAria')
                         }}
                       />
                     }
@@ -399,6 +400,14 @@ const PublicInquiry = () => {
                     }
                   />
                 </FormGroup>
+
+                {/* The consent text stays in English: it is the version
+                    the server records (by hash) with each request. */}
+                {t('inq_smsEnglishNote') && (
+                  <FormHelperText>
+                    {t('inq_smsEnglishNote')}
+                  </FormHelperText>
+                )}
               </Box>
 
               <Typography
@@ -408,23 +417,21 @@ const PublicInquiry = () => {
                   lineHeight: 1.7
                 }}
               >
-                By submitting this form, you agree to our{' '}
+                {t('inq_agreeStart')}{' '}
                 <Link
                   component={RouterLink}
                   to="/terms"
                 >
-                  Terms and Conditions
+                  {t('inq_terms')}
                 </Link>
-                {' '}and acknowledge our{' '}
+                {' '}{t('inq_agreeMiddle')}{' '}
                 <Link
                   component={RouterLink}
                   to="/privacy"
                 >
-                  Privacy Policy
+                  {t('inq_privacy')}
                 </Link>
-                . SMS consent is optional and is not
-                required to submit a service request or
-                receive our services.
+                {t('inq_agreeEnd')}
               </Typography>
 
               <Button
@@ -435,8 +442,8 @@ const PublicInquiry = () => {
               >
                 {
                   submitting
-                    ? 'Submitting...'
-                    : 'Submit Service Request'
+                    ? t('inq_submitting')
+                    : t('inq_submit')
                 }
               </Button>
             </Stack>

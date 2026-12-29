@@ -11,6 +11,8 @@ import {
   MemoryRouter
 } from 'react-router-dom';
 
+import '../i18n';
+
 import PublicInquiry, {
   SMS_CONSENT_TEXT
 } from '../pages/PublicInquiry';
