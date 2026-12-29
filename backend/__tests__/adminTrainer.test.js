@@ -39,7 +39,7 @@ describe('Admin Trainer Management API Tests', () => {
       name: 'Test Trainer',
       email: 'trainer@test.com',
       password: 'password123',
-      role: 'student'
+      role: 'individual_client'
     });
 
     // Create a test trainer

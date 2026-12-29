@@ -19,7 +19,7 @@ describe('User Management API Tests', () => {
     adminToken = adminAuth.token;
 
     // Create test user with token
-    const testAuth = await createAuthenticatedUser('student');
+    const testAuth = await createAuthenticatedUser('individual_client');
     testUser = testAuth.user;
     testUserToken = testAuth.token;
   });
@@ -46,7 +46,7 @@ describe('User Management API Tests', () => {
 
       expect(response.body.success).toBe(true);
       response.body.data.forEach(user => {
-        expect(user.role).toBe('student');
+        expect(user.role).toBe('individual_client');
       });
     });
 
@@ -230,13 +230,13 @@ describe('User Management API Tests', () => {
         name: 'Bulk User 1',
         email: `bulk1-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
       user2 = await User.create({
         name: 'Bulk User 2',
         email: `bulk2-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
     });
 
@@ -305,13 +305,13 @@ describe('User Management API Tests', () => {
         name: 'Delete User 1',
         email: `delete1-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
       user2 = await User.create({
         name: 'Delete User 2',
         email: `delete2-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
       adminUser2 = await User.create({
         name: 'Admin User 2',
@@ -418,7 +418,7 @@ describe('User Management API Tests', () => {
         name: 'Delete Me',
         email: 'deleteme@test.com',
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
 
       const response = await request(app)

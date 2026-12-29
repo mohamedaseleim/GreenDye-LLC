@@ -78,7 +78,7 @@ describe('Content Settings API', () => {
         name: 'Student User',
         email: 'student@test.com',
         password: 'Password123!',
-        role: 'student',
+        role: 'individual_client',
         isActive: true,
       });
 
