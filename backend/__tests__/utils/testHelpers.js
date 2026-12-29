@@ -9,7 +9,7 @@ const createTestUser = async (overrides = {}) => {
     name: 'Test User',
     email: `test${Date.now()}@example.com`,
     password: 'password123',
-    role: 'student',
+    role: 'individual_client',
     language: 'en',
     isVerified: true,
     isActive: true
@@ -22,7 +22,7 @@ const createTestUser = async (overrides = {}) => {
 /**
  * Generate JWT token for test user
  */
-const generateTestToken = (userId, role = 'student') => {
+const generateTestToken = (userId, role = 'individual_client') => {
   return jwt.sign(
     { id: userId, role },
     process.env.JWT_SECRET,
@@ -33,7 +33,7 @@ const generateTestToken = (userId, role = 'student') => {
 /**
  * Create authenticated test user with token
  */
-const createAuthenticatedUser = async (role = 'student') => {
+const createAuthenticatedUser = async (role = 'individual_client') => {
   const user = await createTestUser({ role });
   const token = generateTestToken(user._id, role);
   return { user, token };

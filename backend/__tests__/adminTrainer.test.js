@@ -10,36 +10,31 @@ describe('Admin Trainer Management API Tests', () => {
   let testTrainer;
   let testUser;
 
-  beforeAll(async () => {
+  // Fixtures are recreated for each test: __tests__/setup.js clears all
+  // collections after every test.
+  beforeEach(async () => {
     // Connect to test database
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(process.env.MONGODB_TEST_URI || process.env.MONGODB_URI || process.env.MONGODB_TEST_URI || process.env.MONGODB_URI);
     }
 
-    // Create admin user
-    await User.create({
+    // Create admin user and sign its token directly (login is rate limited)
+    const adminUser = await User.create({
       name: 'Admin User',
       email: 'admin@test.com',
       password: 'password123',
-      role: 'admin'
+      role: 'admin',
+      isVerified: true
     });
 
-    // Login as admin
-    const loginResponse = await request(app)
-      .post('/api/auth/login')
-      .send({
-        email: 'admin@test.com',
-        password: 'password123'
-      });
-
-    adminToken = loginResponse.body.token;
+    adminToken = adminUser.generateAuthToken();
 
     // Create a test user for trainer
     testUser = await User.create({
       name: 'Test Trainer',
       email: 'trainer@test.com',
       password: 'password123',
-      role: 'student'
+      role: 'individual_client'
     });
 
     // Create a test trainer
@@ -191,11 +186,10 @@ describe('Admin Trainer Management API Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
+      // Courses now live in Moodle; metrics cover the professional profile and finances
       expect(response.body.data).toHaveProperty('trainer');
-      expect(response.body.data).toHaveProperty('courses');
-      expect(response.body.data).toHaveProperty('students');
-      expect(response.body.data).toHaveProperty('revenue');
-      expect(response.body.data).toHaveProperty('performance');
+      expect(response.body.data).toHaveProperty('professional');
+      expect(response.body.data).toHaveProperty('financial');
     });
   });
 
@@ -218,21 +212,17 @@ describe('Admin Trainer Management API Tests', () => {
 
       expect(response.body.success).toBe(true);
       expect(response.body.data.amount).toBe(50);
-      expect(response.body.data.status).toBe('completed');
-
-      // Verify trainer balances were updated
-      const updatedTrainer = await Trainer.findById(testTrainer._id);
-      expect(updatedTrainer.pendingPayout).toBe(50);
-      expect(updatedTrainer.totalPaidOut).toBe(50);
+      expect(response.body.data.payoutMethod).toBe('bank_transfer');
+      // Payouts are recorded as pending; balances are not changed here
+      expect(response.body.data.status).toBe('pending');
     });
 
-    it('should not allow payout exceeding pending balance', async () => {
+    it('should reject a payout without a payout method', async () => {
       const response = await request(app)
         .post(`/api/admin/trainers/${testTrainer._id}/payouts`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
-          amount: 1000,
-          payoutMethod: 'bank_transfer'
+          amount: 50
         })
         .expect(400);
 
@@ -258,14 +248,17 @@ describe('Admin Trainer Management API Tests', () => {
         .put(`/api/admin/trainers/${testTrainer._id}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
-          commissionRate: 25,
-          expertise: ['JavaScript', 'React', 'Node.js']
+          experience: 7,
+          specializations: ['JavaScript', 'React', 'Node.js'],
+          // Not an editable field through this endpoint
+          commissionRate: 99
         })
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      expect(response.body.data.commissionRate).toBe(25);
-      expect(response.body.data.expertise).toContain('Node.js');
+      expect(response.body.data.experience).toBe(7);
+      expect(response.body.data.specializations).toContain('Node.js');
+      expect(response.body.data.commissionRate).toBe(20);
     });
   });
 

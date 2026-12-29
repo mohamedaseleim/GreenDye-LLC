@@ -7,13 +7,19 @@ const IPBlacklist = require('../../models/IPBlacklist');
 
 describe('Failed Login Tracking', () => {
   let testUser;
+  // Each test uses its own client IP: login is rate limited per IP (10 per
+  // 15 minutes) and repeated failures can blacklist the IP for later tests.
+  let clientIP;
+  let ipCounter = 0;
 
   beforeEach(async () => {
+    ipCounter += 1;
+    clientIP = `10.10.${ipCounter}.1`;
     testUser = await User.create({
       name: 'Test User',
       email: 'test@example.com',
       password: 'password123',
-      role: 'student',
+      role: 'individual_client',
       isVerified: true,
       isActive: true
     });
@@ -23,6 +29,7 @@ describe('Failed Login Tracking', () => {
     it('should track failed login with invalid credentials', async () => {
       await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
         .send({
           email: 'test@example.com',
           password: 'wrongpassword'
@@ -37,6 +44,7 @@ describe('Failed Login Tracking', () => {
     it('should track failed login for non-existent user', async () => {
       await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
         .send({
           email: 'nonexistent@example.com',
           password: 'somepassword'
@@ -53,6 +61,7 @@ describe('Failed Login Tracking', () => {
       for (let i = 0; i < 6; i++) {
         await request(app)
           .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
           .send({
             email: 'test@example.com',
             password: 'wrongpassword'
@@ -73,6 +82,7 @@ describe('Failed Login Tracking', () => {
       for (let i = 0; i < 11; i++) {
         await request(app)
           .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
           .send({
             email: 'test@example.com',
             password: 'wrongpassword'
@@ -92,6 +102,7 @@ describe('Failed Login Tracking', () => {
     it('should track IP address in failed login attempts', async () => {
       await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
         .send({
           email: 'test@example.com',
           password: 'wrongpassword'
@@ -104,6 +115,7 @@ describe('Failed Login Tracking', () => {
     it('should track user agent in failed login attempts', async () => {
       await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
         .set('User-Agent', 'TestAgent/1.0')
         .send({
           email: 'test@example.com',
@@ -121,6 +133,7 @@ describe('Failed Login Tracking', () => {
 
       await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
         .send({
           email: 'test@example.com',
           password: 'password123'
@@ -139,6 +152,7 @@ describe('Failed Login Tracking', () => {
 
       await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', clientIP)
         .send({
           email: 'test@example.com',
           password: 'password123'

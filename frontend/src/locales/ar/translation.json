@@ -167,6 +167,7 @@
   "sendRequest": "إرسال الطلب",
   "requestSent": "تم إرسال الطلب: {{number}}",
   "loginRequired": "يرجى تسجيل الدخول ثم المحاولة مرة أخرى.",
+  "all": "الكل",
   "startingFrom": "تبدأ من {{amount}} {{currency}}",
   "priceOnRequest": "السعر حسب الطلب",
   "perHour": "للساعة",

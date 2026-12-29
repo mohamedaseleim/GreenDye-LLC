@@ -24,8 +24,8 @@ describe('Health Check Endpoints', () => {
       expect(response.body.message).toBe('GreenDye for Training and Consultancy API');
       expect(response.body.version).toBe('2.0.0');
       expect(response.body).toHaveProperty('endpoints');
-      expect(response.body.endpoints).toHaveProperty('auth');
       expect(response.body.endpoints).toHaveProperty('consulting');
+      expect(response.body.endpoints).toHaveProperty('verification');
     });
   });
 

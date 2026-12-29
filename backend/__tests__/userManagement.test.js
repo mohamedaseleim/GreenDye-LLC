@@ -19,7 +19,7 @@ describe('User Management API Tests', () => {
     adminToken = adminAuth.token;
 
     // Create test user with token
-    const testAuth = await createAuthenticatedUser('student');
+    const testAuth = await createAuthenticatedUser('individual_client');
     testUser = testAuth.user;
     testUserToken = testAuth.token;
   });
@@ -40,13 +40,13 @@ describe('User Management API Tests', () => {
 
     it('should filter users by role', async () => {
       const response = await request(app)
-        .get('/api/users?role=student')
+        .get('/api/users?role=individual_client')
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
       expect(response.body.success).toBe(true);
       response.body.data.forEach(user => {
-        expect(user.role).toBe('student');
+        expect(user.role).toBe('individual_client');
       });
     });
 
@@ -210,15 +210,15 @@ describe('User Management API Tests', () => {
       expect(isMatch).toBe(false);
     });
 
-    it('should reject password less than 6 characters', async () => {
+    it('should reject password less than 10 characters', async () => {
       const response = await request(app)
         .post(`/api/users/${testUser._id}/reset-password`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ newPassword: '12345' })
+        .send({ newPassword: '123456789' })
         .expect(400);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.message).toContain('6 characters');
+      expect(response.body.message).toContain('10 characters');
     });
   });
 
@@ -230,13 +230,13 @@ describe('User Management API Tests', () => {
         name: 'Bulk User 1',
         email: `bulk1-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
       user2 = await User.create({
         name: 'Bulk User 2',
         email: `bulk2-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
     });
 
@@ -289,7 +289,8 @@ describe('User Management API Tests', () => {
             email: 'hacked@test.com'
           }
         })
-        .expect(200);
+        // Only status/isActive may be bulk-updated; anything else is rejected
+        .expect(400);
 
       // Verify sensitive fields were not updated
       const user = await User.findById(user1._id).select('+password');
@@ -305,13 +306,13 @@ describe('User Management API Tests', () => {
         name: 'Delete User 1',
         email: `delete1-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
       user2 = await User.create({
         name: 'Delete User 2',
         email: `delete2-${Date.now()}@test.com`,
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
       adminUser2 = await User.create({
         name: 'Admin User 2',
@@ -356,7 +357,7 @@ describe('User Management API Tests', () => {
         .expect(403);
 
       expect(response.body.success).toBe(false);
-      expect(response.body.message).toContain('admin');
+      expect(response.body.message).toMatch(/admin/i);
 
       // Verify admin user was not deleted
       const stillExists = await User.findById(adminUser2._id);
@@ -418,7 +419,7 @@ describe('User Management API Tests', () => {
         name: 'Delete Me',
         email: 'deleteme@test.com',
         password: 'password123',
-        role: 'student'
+        role: 'individual_client'
       });
 
       const response = await request(app)

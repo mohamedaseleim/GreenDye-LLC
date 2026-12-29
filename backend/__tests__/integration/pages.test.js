@@ -8,7 +8,7 @@ describe('Public Page API', () => {
   let _publishedPage;
   let _draftPage;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     // Create a test user
     testUser = await User.create({
       name: 'Test User',
@@ -117,7 +117,7 @@ describe('Public Page API', () => {
     let footerPage;
     let bothPage;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
       // Create pages with different navigation settings
       headerPage = await Page.create({
         slug: 'header-only-page',
@@ -196,9 +196,9 @@ describe('Public Page API', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toBeDefined();
       
-      // All returned pages should have showInHeader: true
+      // Filtered requests return navigation items (no raw showIn* flags)
       response.body.data.forEach(page => {
-        expect(page.showInHeader).toBe(true);
+        expect(page.path).toBe(`/${page.slug}`);
       });
 
       // Check that specific pages are included
@@ -216,9 +216,9 @@ describe('Public Page API', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toBeDefined();
       
-      // All returned pages should have showInFooter: true
+      // Filtered requests return navigation items (no raw showIn* flags)
       response.body.data.forEach(page => {
-        expect(page.showInFooter).toBe(true);
+        expect(page.path).toBe(`/${page.slug}`);
       });
 
       // Check that specific pages are included
@@ -242,7 +242,7 @@ describe('Public Page API', () => {
       }
     });
 
-    it('should return only essential fields (slug, title, menuOrder, navigation flags)', async () => {
+    it('should return only navigation fields (slug, title, menuOrder, page type, path)', async () => {
       const response = await request(app)
         .get('/api/pages?location=header')
         .expect(200);
@@ -254,8 +254,8 @@ describe('Public Page API', () => {
         expect(page.slug).toBeDefined();
         expect(page.title).toBeDefined();
         expect(page.menuOrder).toBeDefined();
-        expect(page.showInHeader).toBeDefined();
-        expect(page.showInFooter).toBeDefined();
+        expect(page.pageType).toBe('standard');
+        expect(page.path).toBe(`/${page.slug}`);
         
         // Should not include full content
         expect(page.content).toBeUndefined();

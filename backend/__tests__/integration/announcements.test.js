@@ -7,7 +7,7 @@ const User = require('../../models/User');
 describe('Public Announcement API', () => {
   let testUser;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     // Create a test user
     testUser = await User.create({
       name: 'Test User',

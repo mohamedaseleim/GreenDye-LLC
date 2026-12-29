@@ -142,7 +142,7 @@ describe(
           {
             target: {
               value:
-                'console.log("updated");'
+                'window.updated = true;'
             }
           }
         );
@@ -150,7 +150,7 @@ describe(
         expect(
           onChange
         ).toHaveBeenCalledWith(
-          'console.log("updated");'
+          'window.updated = true;'
         );
       }
     );

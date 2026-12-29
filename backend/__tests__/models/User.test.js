@@ -9,7 +9,7 @@ describe('User Model', () => {
         name: 'John Doe',
         email: 'john@example.com',
         password: 'password123',
-        role: 'student',
+        role: 'individual_client',
         language: 'en'
       };
 
@@ -66,11 +66,13 @@ describe('User Model', () => {
         password: 'password123'
       };
 
+      // Make sure the unique email index exists before relying on it
+      await User.init();
       await User.create(userData);
       await expect(User.create(userData)).rejects.toThrow();
     });
 
-    it('should default role to student', async () => {
+    it('should default role to individual_client', async () => {
       const userData = {
         name: 'Test User',
         email: 'default@example.com',
@@ -78,7 +80,7 @@ describe('User Model', () => {
       };
 
       const user = await User.create(userData);
-      expect(user.role).toBe('student');
+      expect(user.role).toBe('individual_client');
     });
 
     it('should hash password before saving', async () => {
