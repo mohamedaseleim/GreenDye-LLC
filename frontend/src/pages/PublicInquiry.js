@@ -421,11 +421,16 @@ const PublicInquiry = () => {
                       />
                     }
                     label={
+                      // English text: keep it left to right on the
+                      // Arabic page so punctuation stays at line ends.
                       <Typography
                         variant="body2"
+                        dir="ltr"
+                        lang="en"
                         sx={{
                           mt: 0.75,
-                          lineHeight: 1.65
+                          lineHeight: 1.65,
+                          textAlign: 'start'
                         }}
                       >
                         {SMS_CONSENT_TEXT}

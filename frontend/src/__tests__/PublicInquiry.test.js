@@ -121,11 +121,18 @@ describe(
           checkbox
         ).not.toBeRequired();
 
-        expect(
+        const consentText =
           screen.getByText(
             SMS_CONSENT_TEXT
-          )
-        ).toBeInTheDocument();
+          );
+
+        expect(
+          consentText
+        ).toHaveAttribute('dir', 'ltr');
+
+        expect(
+          consentText
+        ).toHaveAttribute('lang', 'en');
 
         expect(
           screen.getByRole(
