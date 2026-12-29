@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_NAME = 'green-consulting-v16';
+const CACHE_NAME = 'green-consulting-v17';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/logo192.png', '/logo512.png'];
 
 self.addEventListener('install', event => {
@@ -26,7 +26,14 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/index.html')));
+    // Revalidate the page with the server on every visit. Without this the
+    // browser may reuse a cached index.html for days after a release, because
+    // the server sends no Cache-Control header for it.
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .catch(() => fetch(request))
+        .catch(() => caches.match('/index.html'))
+    );
     return;
   }
 
