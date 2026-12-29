@@ -15,7 +15,7 @@ describe('Credential privacy, pagination, and download',()=>{
   test('public verification excludes private metadata and revocation reasons',async()=>{
     const credential=await Certificate.create({user:owner._id,recipientName:'Public Holder',credentialTitle:'Public Credential',credentialReference:`PRIV-${Date.now()}`,status:'active',metadata:{issuedBy:'GreenDye for Training and Consultancy',scheme:'Public Scheme',recipientEmail:owner.email,issuerUser:admin._id}});
     const response=await request(app).get(`/api/verify/certificate/${credential.certificateId}`).expect(200);
-    expect(response.body.data).toMatchObject({recipientName:'Public Holder',issuer:'GreenDye for Training and Consultancy',scheme:'Public Scheme'});
+    expect(response.body.data).toMatchObject({recipientName:'Public Holder',issuedBy:'GreenDye for Training and Consultancy',scheme:'Public Scheme'});
     expect(response.body.data.metadata).toBeUndefined();expect(response.body.data.recipientEmail).toBeUndefined();expect(response.body.data.issuerUser).toBeUndefined();expect(response.body.data.revokedReason).toBeUndefined();
   });
   test('admin pagination returns a bounded page and accurate total',async()=>{
