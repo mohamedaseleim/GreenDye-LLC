@@ -316,8 +316,8 @@ describe('Content Settings Validation Tests', () => {
         features: [
           {
             icon: 'School',
-            title: 'Title <script>alert("XSS")</script>',
-            description: 'Description with <iframe src="evil.com"></iframe>',
+            title: { en: 'Title <script>alert("XSS")</script>' },
+            description: { en: 'Description with <iframe src="evil.com"></iframe>' },
           },
         ],
       };
@@ -330,10 +330,10 @@ describe('Content Settings Validation Tests', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
       // HTML should be escaped
-      expect(res.body.data.features[0].title).not.toContain('<script>');
-      expect(res.body.data.features[0].title).toContain('&lt;');
-      expect(res.body.data.features[0].description).not.toContain('<iframe>');
-      expect(res.body.data.features[0].description).toContain('&lt;');
+      expect(res.body.data.features[0].title.en).not.toContain('<script>');
+      expect(res.body.data.features[0].title.en).toContain('&lt;');
+      expect(res.body.data.features[0].description.en).not.toContain('<iframe>');
+      expect(res.body.data.features[0].description.en).toContain('&lt;');
     });
   });
 });

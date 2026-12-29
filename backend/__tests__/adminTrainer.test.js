@@ -10,29 +10,24 @@ describe('Admin Trainer Management API Tests', () => {
   let testTrainer;
   let testUser;
 
-  beforeAll(async () => {
+  // Fixtures are recreated for each test: __tests__/setup.js clears all
+  // collections after every test.
+  beforeEach(async () => {
     // Connect to test database
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(process.env.MONGODB_TEST_URI || process.env.MONGODB_URI || process.env.MONGODB_TEST_URI || process.env.MONGODB_URI);
     }
 
-    // Create admin user
-    await User.create({
+    // Create admin user and sign its token directly (login is rate limited)
+    const adminUser = await User.create({
       name: 'Admin User',
       email: 'admin@test.com',
       password: 'password123',
-      role: 'admin'
+      role: 'admin',
+      isVerified: true
     });
 
-    // Login as admin
-    const loginResponse = await request(app)
-      .post('/api/auth/login')
-      .send({
-        email: 'admin@test.com',
-        password: 'password123'
-      });
-
-    adminToken = loginResponse.body.token;
+    adminToken = adminUser.generateAuthToken();
 
     // Create a test user for trainer
     testUser = await User.create({

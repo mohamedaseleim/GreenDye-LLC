@@ -120,7 +120,7 @@ describe('Content Settings API', () => {
           fr: 'Sous-titre mis à jour',
         },
         features: [
-          { icon: 'School', title: 'New Feature', description: 'New Description' },
+          { icon: 'School', title: { en: 'New Feature' }, description: { en: 'New Description' } },
         ],
       };
 
@@ -133,7 +133,7 @@ describe('Content Settings API', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.heroTitle.en).toBe('Updated Title');
       expect(res.body.data.features).toHaveLength(1);
-      expect(res.body.data.features[0].title).toBe('New Feature');
+      expect(res.body.data.features[0].title.en).toBe('New Feature');
     });
   });
 
