@@ -20,15 +20,8 @@ describe('Admin Security API Endpoints', () => {
       isActive: true
     });
 
-    // Login to get token
-    const loginRes = await request(app)
-      .post('/api/auth/login')
-      .send({
-        email: 'admin@example.com',
-        password: 'password123'
-      });
-
-    adminToken = loginRes.body.data.token;
+    // Sign the token directly: /api/auth/login is rate limited (10 per 15 minutes)
+    adminToken = adminUser.generateAuthToken();
   });
 
   describe('GET /api/admin/security/dashboard', () => {
@@ -44,24 +37,17 @@ describe('Admin Security API Endpoints', () => {
     });
 
     it('should fail without admin role', async () => {
-      // Create student user
-      await User.create({
-        name: 'Student User',
-        email: 'student@example.com',
+      // Create a non-admin client user
+      const clientUser = await User.create({
+        name: 'Client User',
+        email: 'client@example.com',
         password: 'password123',
-        role: 'student',
+        role: 'individual_client',
         isVerified: true,
         isActive: true
       });
 
-      const loginRes = await request(app)
-        .post('/api/auth/login')
-        .send({
-          email: 'student@example.com',
-          password: 'password123'
-        });
-
-      const studentToken = loginRes.body.data.token;
+      const studentToken = clientUser.generateAuthToken();
 
       await request(app)
         .get('/api/admin/security/dashboard')

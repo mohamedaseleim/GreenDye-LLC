@@ -10,7 +10,7 @@ describe('Credential privacy, pagination, and download',()=>{
   beforeEach(async()=>{
     admin=await User.create({name:'Admin',email:`admin-${Date.now()}@example.com`,password:'Password123!',role:'admin',isVerified:true});
     owner=await User.create({name:'Owner',email:`owner-${Date.now()}@example.com`,password:'Password123!',role:'individual_client',isVerified:true});
-    adminToken=admin.getSignedJwtToken();ownerToken=owner.getSignedJwtToken();
+    adminToken=admin.generateAuthToken();ownerToken=owner.generateAuthToken();
   });
   test('public verification excludes private metadata and revocation reasons',async()=>{
     const credential=await Certificate.create({user:owner._id,recipientName:'Public Holder',credentialTitle:'Public Credential',credentialReference:`PRIV-${Date.now()}`,status:'active',metadata:{issuedBy:'GreenDye for Training and Consultancy',scheme:'Public Scheme',recipientEmail:owner.email,issuerUser:admin._id}});

@@ -8,7 +8,7 @@ describe('Public Page API', () => {
   let _publishedPage;
   let _draftPage;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     // Create a test user
     testUser = await User.create({
       name: 'Test User',
@@ -117,7 +117,7 @@ describe('Public Page API', () => {
     let footerPage;
     let bothPage;
 
-    beforeAll(async () => {
+    beforeEach(async () => {
       // Create pages with different navigation settings
       headerPage = await Page.create({
         slug: 'header-only-page',

@@ -39,21 +39,22 @@ jobs:
         cd backend
         npm ci
 
-    - name: Run tests with coverage
+    # Run the maintained unit and integration suites (same as the quality workflow).
+    - name: Run unit tests
       run: |
         cd backend
-        npm test -- --coverage --forceExit
+        npm run test:unit
+      env:
+        NODE_ENV: test
+
+    - name: Run integration tests
+      run: |
+        cd backend
+        npm run test:integration
       env:
         NODE_ENV: test
         JWT_SECRET: test-jwt-secret-key-for-ci
         MONGODB_TEST_URI: mongodb://127.0.0.1:27017/greendye-test?replicaSet=rs0
-
-    - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
-      with:
-        files: ./backend/coverage/lcov.info
-        flags: backend
-        name: backend-coverage
 
   frontend-tests:
     name: Frontend Tests
