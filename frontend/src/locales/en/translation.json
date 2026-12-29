@@ -180,6 +180,7 @@
   "createAccount": "Create an account",
   "quickInquiry": "Send a quick inquiry without an account",
   "selectedService": "Selected service: {{name}}",
+  "servicesLoadError": "We couldn't load the services list. You can still send your request without selecting a service.",
   "technicalFinancialProposals": "Technical and financial proposals",
   "accept": "Accept",
   "reject": "Reject",

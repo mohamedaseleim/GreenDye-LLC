@@ -93,12 +93,15 @@ const PublicInquiry = () => {
           return;
         }
 
+        const prefix = `Service: ${serviceName}\n\n`;
+
+        // Keep anything the visitor typed before the lookup finished.
         setForm(previous => (
-          previous.request
+          previous.request.startsWith(prefix)
             ? previous
             : {
               ...previous,
-              request: `Service: ${serviceName}\n\n`
+              request: `${prefix}${previous.request}`
             }
         ));
       })

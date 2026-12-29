@@ -180,6 +180,7 @@
   "createAccount": "إنشاء حساب",
   "quickInquiry": "أرسل استفسارًا سريعًا دون حساب",
   "selectedService": "الخدمة المختارة: {{name}}",
+  "servicesLoadError": "تعذر تحميل قائمة الخدمات. يمكنك إرسال طلبك دون اختيار خدمة.",
   "technicalFinancialProposals": "العروض الفنية والمالية",
   "accept": "قبول",
   "reject": "رفض",

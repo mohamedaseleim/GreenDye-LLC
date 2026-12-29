@@ -14,9 +14,11 @@ export const formatAmount = (amount, language = 'en') => {
 };
 
 export const servicePriceLabel = (service, t, language = 'en') => {
-  const amount = Number(service?.startingPrice);
+  const raw = service?.startingPrice;
+  const amount = Number(raw);
 
-  if (!Number.isFinite(amount) || amount <= 0) {
+  // An empty price is saved as null; zero is a real price and is shown.
+  if (raw === null || raw === undefined || raw === '' || !Number.isFinite(amount) || amount < 0) {
     return t('priceOnRequest');
   }
 

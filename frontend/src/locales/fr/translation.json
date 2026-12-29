@@ -177,6 +177,7 @@
   "createAccount": "Créer un compte",
   "quickInquiry": "Envoyer une demande rapide sans compte",
   "selectedService": "Service choisi : {{name}}",
+  "servicesLoadError": "Impossible de charger la liste des services. Vous pouvez tout de même envoyer votre demande sans choisir de service.",
   "technicalFinancialProposals": "Propositions techniques et financières",
   "accept": "Accepter",
   "reject": "Refuser",
