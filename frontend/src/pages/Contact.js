@@ -242,6 +242,7 @@ const Contact = () => {
                         <Typography
                           component="a"
                           href={info.link}
+                          dir="ltr"
                           variant="body1"
                           sx={{ textDecoration: 'none', color: 'primary.main' }}
                         >
