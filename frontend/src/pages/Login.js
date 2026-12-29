@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
+import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -15,10 +15,13 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../services/apiClient';
 import { toast } from 'react-toastify';
+import { safeNextPath } from '../utils/safeRedirect';
 
 const Login = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const nextPath = safeNextPath(new URLSearchParams(location.search).get('next'));
   const { login } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -60,7 +63,7 @@ const Login = () => {
       if (result.success) {
         resetVerificationState();
         toast.success(t('loginSuccessful'));
-        navigate('/dashboard');
+        navigate(nextPath);
         return;
       }
 

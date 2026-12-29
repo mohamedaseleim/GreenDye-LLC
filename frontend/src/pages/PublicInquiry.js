@@ -1,4 +1,5 @@
 import React, {
+  useEffect,
   useRef,
   useState
 } from 'react';
@@ -66,6 +67,50 @@ const PublicInquiry = () => {
     result,
     setResult
   ] = useState(null);
+
+  // When opened from a service card (/alerts?service=<slug>), start the
+  // request text with that service's name so the team knows what was chosen.
+  useEffect(() => {
+    const slug = new URLSearchParams(
+      window.location.search
+    ).get('service');
+
+    if (!slug || !/^[a-z0-9-]{1,120}$/.test(slug)) {
+      return undefined;
+    }
+
+    let active = true;
+
+    apiClient
+      .get(`/consulting/services/${slug}`)
+      .then(response => {
+        const name = response?.data?.data?.name;
+        const serviceName = typeof name === 'string'
+          ? name
+          : (name?.en || name?.ar || name?.fr || '');
+
+        if (!active || !serviceName) {
+          return;
+        }
+
+        const prefix = `Service: ${serviceName}\n\n`;
+
+        // Keep anything the visitor typed before the lookup finished.
+        setForm(previous => (
+          previous.request.startsWith(prefix)
+            ? previous
+            : {
+              ...previous,
+              request: `${prefix}${previous.request}`
+            }
+        ));
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleTextChange = event => {
     const {
