@@ -164,6 +164,7 @@
   "sendRequest": "Envoyer la demande",
   "requestSent": "Demande envoyée : {{number}}",
   "loginRequired": "Veuillez vous connecter puis réessayer.",
+  "all": "Tous",
   "startingFrom": "À partir de {{amount}} {{currency}}",
   "priceOnRequest": "Prix sur demande",
   "perHour": "par heure",

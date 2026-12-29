@@ -10,6 +10,13 @@ process.env.JWT_EXPIRE = '1h';
 process.env.JWT_COOKIE_EXPIRE = process.env.JWT_COOKIE_EXPIRE || '30';
 process.env.MONGODB_URI = process.env.MONGODB_TEST_URI || 'mongodb://127.0.0.1:27017/greendye-test';
 process.env.FRONTEND_URL = 'http://localhost:3000';
+// server.js validates these at startup; tests only need placeholder values.
+process.env.PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'http://localhost:5000';
+process.env.SMTP_HOST = process.env.SMTP_HOST || 'localhost';
+process.env.SMTP_PORT = process.env.SMTP_PORT || '1025';
+process.env.SMTP_USER = process.env.SMTP_USER || 'test';
+process.env.SMTP_PASSWORD = process.env.SMTP_PASSWORD || 'test';
+process.env.FROM_EMAIL = process.env.FROM_EMAIL || 'noreply@example.test';
 
 // Increase timeout for database operations
 jest.setTimeout(30000);

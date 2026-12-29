@@ -167,6 +167,7 @@
   "sendRequest": "Send request",
   "requestSent": "Request submitted: {{number}}",
   "loginRequired": "Please sign in and try again.",
+  "all": "All",
   "startingFrom": "Starting from {{currency}} {{amount}}",
   "priceOnRequest": "Price on request",
   "perHour": "per hour",
