@@ -18,9 +18,37 @@ import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import apiClient from '../services/apiClient';
 import { getCurrentLang } from '../utils/contentHelpers';
+import { localized } from '../utils/localizedContent';
+
+// The server answers in English; show the visitor a message in their
+// own language, picked from the status code and the reason given.
+export const contactErrorKey = error => {
+  const status = error?.response?.status;
+  const serverMessage = String(error?.response?.data?.message || '');
+
+  if (status === 429) {
+    return 'ct_errRate';
+  }
+
+  if (status === 400) {
+    if (/valid email/i.test(serverMessage)) {
+      return 'ct_errEmail';
+    }
+
+    if (/exceed/i.test(serverMessage)) {
+      return 'ct_errLength';
+    }
+
+    if (/required/i.test(serverMessage)) {
+      return 'ct_errRequired';
+    }
+  }
+
+  return 'ct_error';
+};
 
 const Contact = () => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -80,10 +108,10 @@ const Contact = () => {
 
     try {
       await apiClient.post(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/contact`, formData);
-      toast.success('Message sent successfully! We will get back to you soon.');
+      toast.success(t('ct_success'));
       setFormData({ name: '', email: '', subject: '', message: '' });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to send your message. Please try again.');
+      toast.error(t(contactErrorKey(error)));
     } finally {
       setLoading(false);
     }
@@ -101,25 +129,25 @@ const Contact = () => {
   const email = content?.contactPage?.email || 'info@greendye.org';
   const phone = content?.contactPage?.phone || '+20 123 456 7890';
   const address = content?.contactPage?.address || 'Cairo, Egypt';
-  const officeHours = content?.contactPage?.officeHours?.[currentLang] || 'Sunday - Thursday: 9:00 AM - 6:00 PM';
+  const officeHours = localized(content?.contactPage?.officeHours, currentLang);
   const socialMedia = content?.socialMedia || {};
 
   const contactInfo = [
     {
       icon: <Email fontSize="large" />,
-      title: 'Email',
+      title: t('ct_email'),
       content: email,
       link: `mailto:${email}`,
     },
     {
       icon: <Phone fontSize="large" />,
-      title: 'Phone',
+      title: t('ct_phone'),
       content: phone,
       link: `tel:${phone.replace(/\s/g, '')}`,
     },
     {
       icon: <LocationOn fontSize="large" />,
-      title: 'Address',
+      title: t('ct_address'),
       content: address,
       link: null,
     },
@@ -146,10 +174,10 @@ const Contact = () => {
       >
         <Container maxWidth="md">
           <Typography variant="h2" component="h1" gutterBottom>
-            Contact Us
+            {t('ct_title')}
           </Typography>
           <Typography variant="h6">
-            Have questions? We'd love to hear from you.
+            {t('ct_subtitle')}
           </Typography>
         </Container>
       </Box>
@@ -159,16 +187,16 @@ const Contact = () => {
           {/* Contact Form */}
           <Grid item xs={12} md={7}>
             <Paper elevation={3} sx={{ p: 4 }}>
-              <Typography variant="h4" gutterBottom>
-                Send us a Message
+              <Typography variant="h4" component="h2" gutterBottom>
+                {t('ct_formTitle')}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                Fill out the form below and we'll get back to you as soon as possible.
+                {t('ct_formIntro')}
               </Typography>
               <Box component="form" onSubmit={handleSubmit}>
                 <TextField
                   fullWidth
-                  label="Name"
+                  label={t('ct_name')}
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
@@ -177,7 +205,7 @@ const Contact = () => {
                 />
                 <TextField
                   fullWidth
-                  label="Email"
+                  label={t('ct_email')}
                   name="email"
                   type="email"
                   value={formData.email}
@@ -187,7 +215,7 @@ const Contact = () => {
                 />
                 <TextField
                   fullWidth
-                  label="Subject"
+                  label={t('ct_subject')}
                   name="subject"
                   value={formData.subject}
                   onChange={handleChange}
@@ -196,7 +224,7 @@ const Contact = () => {
                 />
                 <TextField
                   fullWidth
-                  label="Message"
+                  label={t('ct_message')}
                   name="message"
                   value={formData.message}
                   onChange={handleChange}
@@ -213,7 +241,7 @@ const Contact = () => {
                   sx={{ mt: 3 }}
                   disabled={loading}
                 >
-                  {loading ? 'Sending...' : 'Send Message'}
+                  {loading ? t('ct_sending') : t('ct_send')}
                 </Button>
               </Box>
             </Paper>
@@ -221,12 +249,11 @@ const Contact = () => {
 
           {/* Contact Information */}
           <Grid item xs={12} md={5}>
-            <Typography variant="h4" gutterBottom>
-              Get in Touch
+            <Typography variant="h4" component="h2" gutterBottom>
+              {t('ct_infoTitle')}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-              We're here to help and answer any question you might have. We look forward to
-              hearing from you.
+              {t('ct_infoIntro')}
             </Typography>
 
             {contactInfo.map((info, index) => (
@@ -249,7 +276,9 @@ const Contact = () => {
                           {info.content}
                         </Typography>
                       ) : (
-                        <Typography variant="body1">{info.content}</Typography>
+                        // dir="auto" keeps a Latin street address such as
+                        // "1209 Mountain Road" in order on the Arabic page.
+                        <Typography variant="body1" dir="auto">{info.content}</Typography>
                       )}
                     </Box>
                   </Box>
@@ -259,8 +288,8 @@ const Contact = () => {
 
             {/* Office Hours */}
             <Box sx={{ mt: 4, p: 3, bgcolor: 'grey.50', borderRadius: 1 }}>
-              <Typography variant="h6" gutterBottom>
-                Office Hours
+              <Typography variant="h6" component="h3" gutterBottom>
+                {t('ct_hours')}
               </Typography>
               <Typography variant="body2" color="text.secondary" style={{ whiteSpace: 'pre-line' }}>
                 {officeHours}
@@ -270,8 +299,8 @@ const Contact = () => {
             {/* Social Media Links */}
             {socialLinks.length > 0 && (
               <Box sx={{ mt: 4, p: 3, bgcolor: 'grey.50', borderRadius: 1 }}>
-                <Typography variant="h6" gutterBottom>
-                  Follow Us
+                <Typography variant="h6" component="h3" gutterBottom>
+                  {t('ct_follow')}
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 1 }}>
                   {socialLinks.map((social) => (
