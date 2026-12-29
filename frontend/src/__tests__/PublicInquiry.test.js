@@ -14,7 +14,8 @@ import {
 import '../i18n';
 
 import PublicInquiry, {
-  SMS_CONSENT_TEXT
+  SMS_CONSENT_TEXT,
+  inquiryErrorKey
 } from '../pages/PublicInquiry';
 
 import apiClient from
@@ -296,8 +297,87 @@ describe(
             'status'
           )
         ).toHaveTextContent(
-          'Please review the submitted information.'
+          'Unable to submit your request. Please try again.'
         );
+      }
+    );
+
+    it(
+      'shows a translated rate-limit message',
+      async () => {
+        apiClient.post.mockRejectedValue({
+          response: {
+            status: 429,
+            data: {
+              message:
+                'Too many requests. Please try again later.'
+            }
+          }
+        });
+
+        renderPage();
+        completeRequiredFields();
+
+        fireEvent.click(
+          screen.getByRole(
+            'button',
+            {
+              name:
+                'Submit Service Request'
+            }
+          )
+        );
+
+        expect(
+          await screen.findByRole(
+            'status'
+          )
+        ).toHaveTextContent(
+          'Too many requests. Please wait a few minutes and try again.'
+        );
+      }
+    );
+
+    it(
+      'maps server errors to translation keys',
+      () => {
+        const failure = (status, message) => ({
+          response: {
+            status,
+            data: { message }
+          }
+        });
+
+        expect(inquiryErrorKey(
+          failure(429, 'Too many requests.')
+        )).toBe('inq_errRate');
+
+        expect(inquiryErrorKey(
+          failure(
+            400,
+            'phone must include an international '
+            + 'country code beginning with +'
+          )
+        )).toBe('inq_errPhone');
+
+        expect(inquiryErrorKey(
+          failure(400, 'fullName is required')
+        )).toBe('inq_errName');
+
+        expect(inquiryErrorKey(
+          failure(
+            400,
+            'request is shorter than allowed'
+          )
+        )).toBe('inq_errRequest');
+
+        expect(inquiryErrorKey(
+          failure(500, 'Server error')
+        )).toBe('inq_error');
+
+        expect(inquiryErrorKey(
+          new Error('Network Error')
+        )).toBe('inq_error');
       }
     );
   }

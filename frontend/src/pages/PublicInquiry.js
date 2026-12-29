@@ -35,6 +35,37 @@ import {
   localized
 } from '../utils/localizedContent';
 
+// The server answers in English; show the visitor a message in their
+// own language, picked from the status code and the field named.
+export const inquiryErrorKey = error => {
+  const status =
+    error?.response?.status;
+
+  const serverMessage = String(
+    error?.response?.data?.message || ''
+  );
+
+  if (status === 429) {
+    return 'inq_errRate';
+  }
+
+  if (status === 400) {
+    if (/^phone\b/.test(serverMessage)) {
+      return 'inq_errPhone';
+    }
+
+    if (/^fullName\b/.test(serverMessage)) {
+      return 'inq_errName';
+    }
+
+    if (/^request\b/.test(serverMessage)) {
+      return 'inq_errRequest';
+    }
+  }
+
+  return 'inq_error';
+};
+
 const SMS_CONSENT_TEXT = [
   'I agree to receive recurring SMS text messages ',
   'from GreenDye for Training & Consultancy LLC ',
@@ -177,11 +208,13 @@ const PublicInquiry = () => {
           }
         );
 
+      if (!response?.data?.success) {
+        throw new Error('Unexpected response');
+      }
+
       setResult({
         severity: 'success',
-        message:
-          response?.data?.message
-          || t('inq_success')
+        message: t('inq_success')
       });
 
       setForm({
@@ -193,9 +226,9 @@ const PublicInquiry = () => {
     } catch (error) {
       setResult({
         severity: 'error',
-        message:
-          error?.response?.data?.message
-          || t('inq_error')
+        message: t(
+          inquiryErrorKey(error)
+        )
       });
     } finally {
       setSubmitting(false);
