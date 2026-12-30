@@ -1,6 +1,8 @@
 const asyncHandler = require('express-async-handler');
 const SystemSettings = require('../models/SystemSettings');
 const crypto = require('crypto');
+const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
+const { audit } = require('../utils/audit');
 
 // @desc    Get system settings
 // @route   GET /api/admin/settings
@@ -190,6 +192,48 @@ exports.updateLocalizationSettings = asyncHandler(async (req, res) => {
     success: true,
     data: settings.localization,
     message: 'Localization settings updated successfully'
+  });
+});
+
+// @desc    Update compliance settings (countries the company does not serve)
+// @route   PUT /api/settings/compliance
+// @access  Private/Admin
+exports.updateComplianceSettings = asyncHandler(async (req, res) => {
+  const { restrictedCountries } = req.body || {};
+
+  if (!Array.isArray(restrictedCountries)) {
+    res.status(400);
+    throw new Error('restrictedCountries must be an array of country codes');
+  }
+
+  const invalid = restrictedCountries.filter(code => !isCountryCode(code));
+  if (invalid.length > 0) {
+    res.status(400);
+    throw new Error(`Invalid country codes: ${invalid.map(String).join(', ')}`);
+  }
+
+  const codes = [...new Set(restrictedCountries.map(normalizeCountryCode))].sort();
+  const current = await SystemSettings.getSettings();
+  const before = [...(current?.compliance?.restrictedCountries || [])];
+
+  const settings = await SystemSettings.updateSettings(
+    { compliance: { restrictedCountries: codes, reviewedAt: new Date() } },
+    req.user._id
+  );
+
+  await audit(
+    req,
+    'update_compliance_countries',
+    'SystemSettings',
+    settings._id,
+    { restrictedCountries: before },
+    { restrictedCountries: codes }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: settings.compliance,
+    message: 'Compliance settings updated successfully'
   });
 });
 
@@ -473,7 +517,10 @@ exports.getPublicSettings = asyncHandler(async (req, res) => {
         contactAddress: settings.general.contactAddress,
         socialMedia: settings.general.socialMedia
       },
-      localization: settings.localization
+      localization: settings.localization,
+      compliance: {
+        restrictedCountries: settings.compliance?.restrictedCountries || []
+      }
     }
   });
 });

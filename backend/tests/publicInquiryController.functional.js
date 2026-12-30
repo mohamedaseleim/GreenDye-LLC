@@ -3,6 +3,23 @@ const assert = require('assert');
 const PublicInquiry =
   require('../models/PublicInquiry');
 
+const SystemSettings =
+  require('../models/SystemSettings');
+
+const {
+  DEFAULT_RESTRICTED_COUNTRIES
+} = require('../utils/countries');
+
+// No database here: the settings come from the default country list.
+SystemSettings.getSettings =
+  async () => ({
+    compliance: {
+      restrictedCountries: [
+        ...DEFAULT_RESTRICTED_COUNTRIES
+      ]
+    }
+  });
+
 const controller =
   require(
     '../controllers/publicInquiryController'
@@ -201,6 +218,32 @@ const invoke = async body => {
   assert.strictEqual(
     result.response.statusCode,
     201
+  );
+
+  assert.strictEqual(
+    created,
+    null
+  );
+
+  // A number from an excluded country (Iran, +98) is refused and not stored.
+  created = null;
+  result = await invoke({
+    ...validBody,
+    phone: '+98 912 123 4567'
+  });
+
+  if (result.error) {
+    throw result.error;
+  }
+
+  assert.strictEqual(
+    result.response.statusCode,
+    403
+  );
+
+  assert.strictEqual(
+    result.response.body.code,
+    'RESTRICTED_COUNTRY'
   );
 
   assert.strictEqual(

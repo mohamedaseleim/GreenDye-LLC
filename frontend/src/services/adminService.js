@@ -150,6 +150,7 @@ const adminService = {
   updateEmailTemplates: data => request('put', `${BASE_URL}/api/settings/email-templates`, data),
   updateNotificationSettings: data => request('put', `${BASE_URL}/api/settings/notifications`, data),
   updateLocalizationSettings: data => request('put', `${BASE_URL}/api/settings/localization`, data),
+  updateComplianceSettings: data => request('put', `${BASE_URL}/api/settings/compliance`, data),
   getApiKeys: () => request('get', `${BASE_URL}/api/settings/api-keys`),
   createApiKey: data => request('post', `${BASE_URL}/api/settings/api-keys`, data),
   deleteApiKey: keyId => request('delete', `${BASE_URL}/api/settings/api-keys/${keyId}`),

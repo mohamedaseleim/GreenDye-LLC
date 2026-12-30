@@ -284,13 +284,17 @@ describe('SystemSettings Controller', () => {
         localization: {
           defaultLanguage: 'en',
           defaultCurrency: 'USD'
+        },
+        compliance: {
+          restrictedCountries: ['SY', 'IR'],
+          reviewedAt: new Date('2026-12-30T00:00:00Z')
         }
       };
-      
+
       SystemSettings.getSettings = jest.fn().mockResolvedValue(mockSettings);
-      
+
       await systemSettingsController.getPublicSettings(req, res, jest.fn());
-      
+
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({
         success: true,
@@ -298,7 +302,9 @@ describe('SystemSettings Controller', () => {
           general: expect.objectContaining({
             contactAddress: '123 Test St'
           }),
-          localization: mockSettings.localization
+          localization: mockSettings.localization,
+          // Only the list of countries is public, not when it was reviewed
+          compliance: { restrictedCountries: ['SY', 'IR'] }
         }
       });
     });
