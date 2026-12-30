@@ -1,4 +1,4 @@
-FROM node:20.18.3-alpine3.21 AS build
+FROM node:20.20.2-alpine AS build
 WORKDIR /app
 ARG REACT_APP_API_URL
 ARG REACT_APP_MOODLE_URL
