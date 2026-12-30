@@ -49,13 +49,19 @@ import HtmlCodeEditor from '../components/HtmlCodeEditor';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
+// Cleans only the languages whose HTML came out of the visual editor, so
+// content written in HTML mode (or never opened) is saved exactly as typed.
+const cleanContent = (content = {}, languages = []) => {
+  const next = { ...content };
+
+  languages.forEach((language) => {
+    next[language] = cleanQuillHtml(next[language]);
+  });
+
+  return next;
+};
+
 // Define formats outside component to prevent re-creation on every render
-const cleanContent = (content = {}) => ({
-  ...content,
-  en: cleanQuillHtml(content.en),
-  ar: cleanQuillHtml(content.ar),
-  fr: cleanQuillHtml(content.fr)
-});
 
 const QUILL_FORMATS = [
   'header',
@@ -127,6 +133,9 @@ const AdminPages = () => {
     showInFooter: false,
     menuOrder: 0
   });
+
+  // Languages whose content was last produced by the Quill editor.
+  const visualContentRef = React.useRef(new Set());
 
   // Quill editor refs
   const quillRefEn = React.useRef(null);
@@ -252,6 +261,8 @@ const AdminPages = () => {
   }), [createImageHandler]);
 
   const handleOpenDialog = (page = null) => {
+    visualContentRef.current = new Set();
+
     if (page) {
       setSelectedPage(page);
       setFormData({
@@ -297,9 +308,10 @@ const AdminPages = () => {
       setPreviewLoading(true);
       setPreviewReport(null);
 
-      const html = cleanQuillHtml(
-        formData.content?.[activeLanguage] || ''
-      );
+      const rawHtml = formData.content?.[activeLanguage] || '';
+      const html = visualContentRef.current.has(activeLanguage)
+        ? cleanQuillHtml(rawHtml)
+        : rawHtml;
 
       const response =
         await adminService.previewPageContent(
@@ -348,9 +360,12 @@ const AdminPages = () => {
 
     if (nextMode === 'html') {
       // Show clean HTML (no &nbsp; between words) in the source editor.
+      const languages = [...visualContentRef.current];
+      visualContentRef.current = new Set();
+
       setFormData(prev => ({
         ...prev,
-        content: cleanContent(prev.content)
+        content: cleanContent(prev.content, languages)
       }));
     }
 
@@ -411,7 +426,10 @@ const AdminPages = () => {
     // because that makes it rewrite the content in a loop; clean it here.
     const payload = {
       ...formData,
-      content: cleanContent(formData.content)
+      content: cleanContent(
+        formData.content,
+        [...visualContentRef.current]
+      )
     };
 
     try {
@@ -713,13 +731,10 @@ const AdminPages = () => {
                       ref={quillRefEn}
                       theme="snow"
                       value={formData.content.en}
-                      onChange={(value) =>
-                        handleInputChange(
-                          'content',
-                          value,
-                          'en'
-                        )
-                      }
+                      onChange={(value) => {
+                        visualContentRef.current.add('en');
+                        handleInputChange('content', value, 'en');
+                      }}
                       modules={modulesEn}
                       formats={QUILL_FORMATS}
                     />
@@ -787,13 +802,10 @@ const AdminPages = () => {
                         ref={quillRefAr}
                         theme="snow"
                         value={formData.content.ar}
-                        onChange={(value) =>
-                          handleInputChange(
-                            'content',
-                            value,
-                            'ar'
-                          )
-                        }
+                        onChange={(value) => {
+                        visualContentRef.current.add('ar');
+                        handleInputChange('content', value, 'ar');
+                      }}
                         modules={modulesAr}
                         formats={QUILL_FORMATS}
                       />
@@ -861,13 +873,10 @@ const AdminPages = () => {
                       ref={quillRefFr}
                       theme="snow"
                       value={formData.content.fr}
-                      onChange={(value) =>
-                        handleInputChange(
-                          'content',
-                          value,
-                          'fr'
-                        )
-                      }
+                      onChange={(value) => {
+                        visualContentRef.current.add('fr');
+                        handleInputChange('content', value, 'fr');
+                      }}
                       modules={modulesFr}
                       formats={QUILL_FORMATS}
                     />
