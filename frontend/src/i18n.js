@@ -28,6 +28,10 @@ i18n
     nonExplicitSupportedLngs: true,
     load: 'languageOnly',
     returnNull: false,
+    // Some keys are empty on purpose in one language (for example the
+    // English-only SMS note). i18next 24+ treats '' as missing by default and
+    // would print the key name instead.
+    returnEmptyString: true,
     fallbackLng: 'en',
     interpolation: {
       escapeValue: false

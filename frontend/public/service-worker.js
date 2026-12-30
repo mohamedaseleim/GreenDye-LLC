@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-const CACHE_NAME = 'green-consulting-v17';
+const CACHE_NAME = 'green-consulting-v18';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/logo192.png', '/logo512.png'];
 
 self.addEventListener('install', event => {
@@ -37,7 +37,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.pathname.startsWith('/static/') || /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
+  // Vite puts the hashed bundles in /assets/ (Create React App used /static/).
+  if (url.pathname.startsWith('/assets/') || /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname)) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok && response.type === 'basic') {
         const copy = response.clone();
