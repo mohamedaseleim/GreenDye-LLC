@@ -7,8 +7,8 @@ import adminService from '../services/adminService';
 // Mock adminService
 jest.mock('../services/adminService');
 
-// Mock react-quill
-jest.mock('react-quill', () => {
+// Mock react-quill-new
+jest.mock('react-quill-new', () => {
   const React = require('react');
 
   return React.forwardRef(function MockReactQuill(
@@ -33,9 +33,13 @@ jest.mock('react-quill', () => {
 });
 
 // Mock contexts
+// One user object for every render, as the real AuthContext provides;
+// a new object each time would re-run the page's load effect endlessly.
+const mockAdminUser = { role: 'admin', id: 'test-admin-id' };
+
 jest.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({
-    user: { role: 'admin', id: 'test-admin-id' }
+    user: mockAdminUser
   })
 }));
 
@@ -341,6 +345,55 @@ describe('AdminPages Component with HTML Support', () => {
     await waitFor(() => {
       expect(screen.getByText('Test')).toBeInTheDocument();
     });
+  });
+
+  it('cleans only the content that came out of the visual editor', async () => {
+    adminService.updatePage.mockResolvedValue({ success: true, data: {} });
+    adminService.getAllPages.mockResolvedValue({
+      data: [{
+        _id: 'page1',
+        slug: 'clean-test',
+        title: { en: 'Clean test', ar: '', fr: '' },
+        content: {
+          en: '<p>Before</p>',
+          ar: '<p>keep&nbsp;this</p>',
+          fr: ''
+        },
+        metaDescription: { en: '', ar: '', fr: '' },
+        template: 'default',
+        status: 'draft',
+        updatedAt: new Date().toISOString()
+      }]
+    });
+
+    render(
+      <BrowserRouter>
+        <AdminPages />
+      </BrowserRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Clean test')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTitle('Edit'));
+
+    const editor = await screen.findAllByTestId('react-quill');
+
+    fireEvent.change(editor[0], {
+      target: { value: '<p>Hello&nbsp;world</p><p></p>' }
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+    await waitFor(() => {
+      expect(adminService.updatePage).toHaveBeenCalled();
+    });
+
+    const payload = adminService.updatePage.mock.calls[0][1];
+
+    expect(payload.content.en).toBe('<p>Hello world</p><p><br></p>');
+    expect(payload.content.ar).toBe('<p>keep&nbsp;this</p>');
   });
 
   it('supports image upload via custom handler', async () => {
