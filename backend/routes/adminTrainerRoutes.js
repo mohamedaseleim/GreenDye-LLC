@@ -15,7 +15,9 @@ const {
   getTrainerPayouts,
   createPayout,
   updatePayoutStatus,
-  getAllPayouts
+  getAllPayouts,
+  recordEarning,
+  getTrainerEarnings
 } = require('../controllers/adminTrainerController');
 
 // Protect all routes and authorize only admin
@@ -56,5 +58,10 @@ router.get('/:id/metrics', getTrainerMetrics);
 router.route('/:id/payouts')
   .get(getTrainerPayouts)
   .post(createPayout);
+
+// Trainer earnings (credited to the pending payout balance)
+router.route('/:id/earnings')
+  .get(getTrainerEarnings)
+  .post(recordEarning);
 
 module.exports = router;

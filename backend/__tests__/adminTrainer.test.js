@@ -213,8 +213,62 @@ describe('Admin Trainer Management API Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.amount).toBe(50);
       expect(response.body.data.payoutMethod).toBe('bank_transfer');
-      // Payouts are recorded as pending; balances are not changed here
       expect(response.body.data.status).toBe('pending');
+      // The amount leaves the pending balance as soon as the payout exists
+      const trainer = await Trainer.findById(testTrainer._id);
+      expect(trainer.pendingPayout).toBe(50);
+    });
+
+    it('should reject a payout above the pending balance', async () => {
+      await Trainer.findByIdAndUpdate(testTrainer._id, { pendingPayout: 40 });
+
+      const response = await request(app)
+        .post(`/api/admin/trainers/${testTrainer._id}/payouts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ amount: 50, payoutMethod: 'bank_transfer' })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
+      const trainer = await Trainer.findById(testTrainer._id);
+      expect(trainer.pendingPayout).toBe(40);
+      expect(await TrainerPayout.countDocuments({ trainer: testTrainer._id })).toBe(0);
+    });
+
+    it('should return a failed payout to the balance and keep completed payouts final', async () => {
+      await Trainer.findByIdAndUpdate(testTrainer._id, { pendingPayout: 100 });
+      const created = await request(app)
+        .post(`/api/admin/trainers/${testTrainer._id}/payouts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ amount: 60, payoutMethod: 'paypal' })
+        .expect(201);
+
+      await request(app)
+        .put(`/api/admin/trainers/payouts/${created.body.data._id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'failed' })
+        .expect(200);
+      let trainer = await Trainer.findById(testTrainer._id);
+      expect(trainer.pendingPayout).toBe(100);
+
+      const second = await request(app)
+        .post(`/api/admin/trainers/${testTrainer._id}/payouts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ amount: 30, payoutMethod: 'paypal' })
+        .expect(201);
+      await request(app)
+        .put(`/api/admin/trainers/payouts/${second.body.data._id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'completed' })
+        .expect(200);
+      trainer = await Trainer.findById(testTrainer._id);
+      expect(trainer.pendingPayout).toBe(70);
+      expect(trainer.totalPaidOut).toBe(30);
+
+      await request(app)
+        .put(`/api/admin/trainers/payouts/${second.body.data._id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'cancelled' })
+        .expect(400);
     });
 
     it('should reject a payout without a payout method', async () => {
@@ -227,6 +281,35 @@ describe('Admin Trainer Management API Tests', () => {
         .expect(400);
 
       expect(response.body.success).toBe(false);
+    });
+  });
+
+  describe('POST /api/admin/trainers/:id/earnings', () => {
+    it('should credit the trainer share after the company commission', async () => {
+      const response = await request(app)
+        .post(`/api/admin/trainers/${testTrainer._id}/earnings`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ grossAmount: 1000, description: 'ISO 9001 course, March cohort' })
+        .expect(201);
+
+      expect(response.body.data.commissionAmount).toBe(200);
+      expect(response.body.data.trainerAmount).toBe(800);
+      const trainer = await Trainer.findById(testTrainer._id);
+      expect(trainer.pendingPayout).toBe(800);
+      expect(trainer.totalEarnings).toBe(800);
+    });
+
+    it('should require a positive amount and a description', async () => {
+      await request(app)
+        .post(`/api/admin/trainers/${testTrainer._id}/earnings`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ grossAmount: -5, description: 'x' })
+        .expect(400);
+      await request(app)
+        .post(`/api/admin/trainers/${testTrainer._id}/earnings`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ grossAmount: 100 })
+        .expect(400);
     });
   });
 
@@ -250,15 +333,24 @@ describe('Admin Trainer Management API Tests', () => {
         .send({
           experience: 7,
           specializations: ['JavaScript', 'React', 'Node.js'],
-          // Not an editable field through this endpoint
-          commissionRate: 99
+          commissionRate: 25
         })
         .expect(200);
 
       expect(response.body.success).toBe(true);
       expect(response.body.data.experience).toBe(7);
       expect(response.body.data.specializations).toContain('Node.js');
-      expect(response.body.data.commissionRate).toBe(20);
+      expect(response.body.data.commissionRate).toBe(25);
+    });
+
+    it('should reject a commission rate outside 0-100', async () => {
+      const response = await request(app)
+        .put(`/api/admin/trainers/${testTrainer._id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ commissionRate: 150 })
+        .expect(400);
+
+      expect(response.body.success).toBe(false);
     });
   });
 
