@@ -226,8 +226,8 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
     'update_compliance_countries',
     'SystemSettings',
     settings._id,
-    { metadata: { restrictedCountries: before } },
-    { metadata: { restrictedCountries: codes } }
+    { restrictedCountries: before },
+    { restrictedCountries: codes }
   );
 
   res.status(200).json({
