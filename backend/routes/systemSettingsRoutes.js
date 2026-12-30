@@ -7,6 +7,7 @@ const {
   updateEmailTemplates,
   updateNotificationSettings,
   updateLocalizationSettings,
+  updateComplianceSettings,
   getApiKeys,
   createApiKey,
   updateApiKey,
@@ -38,6 +39,9 @@ router.put('/notifications', updateNotificationSettings);
 
 // Localization settings
 router.put('/localization', updateLocalizationSettings);
+
+// Compliance settings (countries the company does not serve)
+router.put('/compliance', updateComplianceSettings);
 
 // API key management
 router.route('/api-keys')

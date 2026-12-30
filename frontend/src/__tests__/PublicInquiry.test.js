@@ -384,6 +384,20 @@ describe(
           )
         )).toBe('inq_errRequest');
 
+        expect(inquiryErrorKey({
+          response: {
+            status: 403,
+            data: {
+              code: 'RESTRICTED_COUNTRY',
+              message: 'Unable to accept'
+            }
+          }
+        })).toBe('inq_errCountry');
+
+        expect(inquiryErrorKey(
+          failure(403, 'Forbidden')
+        )).toBe('inq_error');
+
         expect(inquiryErrorKey(
           failure(500, 'Server error')
         )).toBe('inq_error');

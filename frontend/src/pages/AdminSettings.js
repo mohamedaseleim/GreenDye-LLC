@@ -31,6 +31,7 @@ import {
   Select,
   FormControl,
   InputLabel,
+  Autocomplete,
 } from '@mui/material';
 import {
   Settings as SettingsIcon,
@@ -42,12 +43,16 @@ import {
   Add as AddIcon,
   Refresh as RefreshIcon,
   ContentCopy as CopyIcon,
+  Public as PublicIcon,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
+import { countryName, countryOptions } from '../utils/countries';
 
 const AdminSettings = () => {
   const [activeTab, setActiveTab] = useState(0);
+  const [restrictedCountries, setRestrictedCountries] = useState([]);
+  const [complianceReviewedAt, setComplianceReviewedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [apiKeys, setApiKeys] = useState([]);
@@ -126,6 +131,10 @@ const AdminSettings = () => {
       if (response.data.localization) {
         setLocalizationSettings(response.data.localization);
       }
+      if (response.data.compliance) {
+        setRestrictedCountries(response.data.compliance.restrictedCountries || []);
+        setComplianceReviewedAt(response.data.compliance.reviewedAt || null);
+      }
     } catch (error) {
       reportError('frontend.error', error);
       toast.error('Failed to load settings');
@@ -185,6 +194,21 @@ const AdminSettings = () => {
     } catch (error) {
       reportError('frontend.error', error);
       toast.error('Failed to save notification settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveComplianceSettings = async () => {
+    try {
+      setSaving(true);
+      const response = await adminService.updateComplianceSettings({ restrictedCountries });
+      setRestrictedCountries(response.data?.restrictedCountries || restrictedCountries);
+      setComplianceReviewedAt(response.data?.reviewedAt || new Date().toISOString());
+      toast.success('Compliance settings saved successfully');
+    } catch (error) {
+      reportError('frontend.error', error);
+      toast.error(error.response?.data?.message || 'Failed to save compliance settings');
     } finally {
       setSaving(false);
     }
@@ -268,6 +292,7 @@ const AdminSettings = () => {
           <Tab icon={<NotificationsIcon />} label="Notifications" iconPosition="start" />
           <Tab icon={<LanguageIcon />} label="Localization" iconPosition="start" />
           <Tab icon={<ApiKeyIcon />} label="API Keys" iconPosition="start" />
+          <Tab icon={<PublicIcon />} label="Compliance" iconPosition="start" />
         </Tabs>
 
         <Box sx={{ p: 3 }}>
@@ -730,6 +755,40 @@ const AdminSettings = () => {
                   </TableBody>
                 </Table>
               </TableContainer>
+            </Box>
+          )}
+
+          {/* Compliance Tab */}
+          {activeTab === 5 && (
+            <Box>
+              <Typography variant="h6" gutterBottom>Excluded countries</Typography>
+              <Typography color="text.secondary" sx={{ mb: 2 }}>
+                Requests from these countries are refused on the consultation request and quick inquiry forms,
+                and nothing from them is stored. The policy excludes countries under comprehensive U.S. sanctions
+                (OFAC) or a U.S. State Department Level 4 &quot;Do Not Travel&quot; advisory. Review the list every three months.
+              </Typography>
+              <Autocomplete
+                multiple
+                options={countryOptions('en').map(option => option.code)}
+                value={restrictedCountries}
+                onChange={(_event, codes) => setRestrictedCountries(codes)}
+                getOptionLabel={code => `${countryName(code, 'en')} (${code})`}
+                filterSelectedOptions
+                renderInput={params => <TextField {...params} label="Excluded countries" />}
+              />
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                {restrictedCountries.length} countries excluded
+                {complianceReviewedAt ? ` · last saved ${new Date(complianceReviewedAt).toLocaleDateString()}` : ''}
+              </Typography>
+              <Button
+                variant="contained"
+                color="primary"
+                sx={{ mt: 2 }}
+                onClick={handleSaveComplianceSettings}
+                disabled={saving}
+              >
+                {saving ? 'Saving...' : 'Save Compliance Settings'}
+              </Button>
             </Box>
           )}
         </Box>

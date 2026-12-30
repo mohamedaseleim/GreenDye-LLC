@@ -347,5 +347,9 @@
   "ct_phone": "الهاتف",
   "ct_address": "العنوان",
   "ct_hours": "ساعات العمل",
-  "ct_follow": "تابعنا"
+  "ct_follow": "تابعنا",
+  "countryRequired": "اختر دولتك.",
+  "countryRestricted": "نعتذر، لا نستطيع قبول الطلبات من هذه الدولة وفق سياسة الامتثال لدينا.",
+  "compliancePolicyLink": "اقرأ سياسة الامتثال",
+  "inq_errCountry": "نعتذر، لا نستطيع قبول الطلبات من هذه الدولة وفق سياسة الامتثال لدينا. التفاصيل في consulting.greendye.org/where-we-work."
 }

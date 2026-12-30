@@ -8,6 +8,12 @@ const {
   buildPublicInquiryPayload
 } = require('../utils/publicInquiryPayload');
 
+const {
+  countryFromPhone,
+  isRestrictedCountry,
+  sendRestrictedCountry
+} = require('../utils/compliance');
+
 const MINIMUM_FORM_TIME_MS = 1500;
 const MAXIMUM_FORM_AGE_MS =
   24 * 60 * 60 * 1000;
@@ -61,6 +67,17 @@ exports.createPublicInquiry =
       validateSubmissionTiming(
         payload.formStartedAt
       );
+
+      // The form has no country field: the country comes from the
+      // international phone number. Requests from excluded countries are
+      // refused and nothing is stored.
+      if (
+        await isRestrictedCountry(
+          countryFromPhone(payload.phone)
+        )
+      ) {
+        return sendRestrictedCountry(res);
+      }
 
       await PublicInquiry.create({
         fullName: payload.fullName,

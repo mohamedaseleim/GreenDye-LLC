@@ -1,6 +1,8 @@
 const ConsultationService = require('../models/ConsultationService');
 const ConsultationRequest = require('../models/ConsultationRequest');
 const pick = require('../utils/pick');
+const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
+const { isRestrictedCountry, sendRestrictedCountry } = require('../utils/compliance');
 
 const serviceFields = [
   'name',
@@ -234,6 +236,17 @@ exports.deleteService = async (req, res, next) => {
 exports.submitRequest = async (req, res, next) => {
   try {
     const payload = pick(req.body, requestFields);
+
+    payload.country = normalizeCountryCode(payload.country);
+    if (!isCountryCode(payload.country)) {
+      return res.status(400).json({
+        success: false,
+        message: 'country must be a valid country code'
+      });
+    }
+    if (await isRestrictedCountry(payload.country)) {
+      return sendRestrictedCountry(res);
+    }
 
     if (payload.service) {
       const service = await ConsultationService.findOne({

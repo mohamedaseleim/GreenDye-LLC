@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { DEFAULT_RESTRICTED_COUNTRIES } = require('../utils/countries');
 
 const SystemSettingsSchema = new mongoose.Schema({
   // General Site Settings
@@ -178,6 +179,18 @@ const SystemSettingsSchema = new mongoose.Schema({
     }
   }],
 
+  // Compliance policy: countries the company does not serve (ISO 3166-1
+  // alpha-2 codes), checked on the server by the public forms.
+  compliance: {
+    restrictedCountries: {
+      type: [String],
+      default: () => [...DEFAULT_RESTRICTED_COUNTRIES]
+    },
+    reviewedAt: {
+      type: Date
+    }
+  },
+
   // Metadata
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
@@ -243,6 +256,12 @@ SystemSettingsSchema.statics.updateSettings = async function(updates, userId) {
   }
   if (updates.localization) {
     settings.localization = deepMerge(settings.localization.toObject(), updates.localization);
+  }
+  if (updates.compliance) {
+    const current = settings.compliance && typeof settings.compliance.toObject === 'function'
+      ? settings.compliance.toObject()
+      : (settings.compliance || {});
+    settings.compliance = deepMerge(current, updates.compliance);
   }
   
   settings.updatedBy = userId;

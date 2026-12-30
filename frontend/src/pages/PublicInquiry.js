@@ -49,6 +49,14 @@ export const inquiryErrorKey = error => {
     return 'inq_errRate';
   }
 
+  if (
+    status === 403
+    && error?.response?.data?.code
+      === 'RESTRICTED_COUNTRY'
+  ) {
+    return 'inq_errCountry';
+  }
+
   if (status === 400) {
     if (/^phone\b/.test(serverMessage)) {
       return 'inq_errPhone';

@@ -347,5 +347,9 @@
   "ct_phone": "Phone",
   "ct_address": "Address",
   "ct_hours": "Office Hours",
-  "ct_follow": "Follow Us"
+  "ct_follow": "Follow Us",
+  "countryRequired": "Choose your country.",
+  "countryRestricted": "We are unable to accept requests from this country under our compliance policy.",
+  "compliancePolicyLink": "Read our compliance policy",
+  "inq_errCountry": "We are unable to accept requests from this country under our compliance policy. See consulting.greendye.org/where-we-work."
 }
