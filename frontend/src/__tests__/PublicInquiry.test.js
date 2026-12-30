@@ -134,6 +134,12 @@ describe(
           consentText
         ).toHaveAttribute('lang', 'en');
 
+        // The English SMS note is an empty string on purpose; it must not
+        // fall back to printing the key name.
+        expect(
+          screen.queryByText(/inq_smsEnglishNote/)
+        ).not.toBeInTheDocument();
+
         expect(
           screen.getByRole(
             'link',
