@@ -7,8 +7,8 @@ import adminService from '../services/adminService';
 // Mock adminService
 jest.mock('../services/adminService');
 
-// Mock react-quill
-jest.mock('react-quill', () => {
+// Mock react-quill-new
+jest.mock('react-quill-new', () => {
   const React = require('react');
 
   return React.forwardRef(function MockReactQuill(

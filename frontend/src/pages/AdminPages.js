@@ -41,18 +41,27 @@ import {
   Publish as PublishIcon
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
-import ReactQuill from 'react-quill';
-import 'react-quill/dist/quill.snow.css';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
+import { cleanQuillHtml } from '../utils/quillHtml';
 import adminService from '../services/adminService';
 import HtmlCodeEditor from '../components/HtmlCodeEditor';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 // Define formats outside component to prevent re-creation on every render
+const cleanContent = (content = {}) => ({
+  ...content,
+  en: cleanQuillHtml(content.en),
+  ar: cleanQuillHtml(content.ar),
+  fr: cleanQuillHtml(content.fr)
+});
+
 const QUILL_FORMATS = [
   'header',
   'bold', 'italic', 'underline', 'strike',
-  'list', 'bullet', 'indent',
+  // Quill 2 stores both list kinds under 'list'; there is no 'bullet' format.
+  'list', 'indent',
   'align',
   'link', 'image', 'video',
   'color', 'background',
@@ -288,8 +297,9 @@ const AdminPages = () => {
       setPreviewLoading(true);
       setPreviewReport(null);
 
-      const html =
-        formData.content?.[activeLanguage] || '';
+      const html = cleanQuillHtml(
+        formData.content?.[activeLanguage] || ''
+      );
 
       const response =
         await adminService.previewPageContent(
@@ -334,6 +344,14 @@ const AdminPages = () => {
         );
         return;
       }
+    }
+
+    if (nextMode === 'html') {
+      // Show clean HTML (no &nbsp; between words) in the source editor.
+      setFormData(prev => ({
+        ...prev,
+        content: cleanContent(prev.content)
+      }));
     }
 
     setEditorMode(nextMode);
@@ -389,12 +407,19 @@ const AdminPages = () => {
       return;
     }
 
+    // The visual editor (Quill 2) is not fed the cleaned HTML while typing,
+    // because that makes it rewrite the content in a loop; clean it here.
+    const payload = {
+      ...formData,
+      content: cleanContent(formData.content)
+    };
+
     try {
       if (selectedPage) {
-        await adminService.updatePage(selectedPage._id, formData);
+        await adminService.updatePage(selectedPage._id, payload);
         toast.success('Page updated successfully');
       } else {
-        await adminService.createPage(formData);
+        await adminService.createPage(payload);
         toast.success('Page created successfully');
       }
       handleCloseDialog();
