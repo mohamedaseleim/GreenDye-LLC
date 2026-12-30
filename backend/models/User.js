@@ -118,7 +118,9 @@ UserSchema.methods.generateAuthToken = function() {
 };
 
 // Generate and hash password reset token
-UserSchema.methods.getResetPasswordToken = function() {
+// ttlMs: how long the link stays valid. Ten minutes for a password reset
+// the user asked for; longer for an account an administrator created.
+UserSchema.methods.getResetPasswordToken = function(ttlMs = 10 * 60 * 1000) {
   const crypto = require('crypto');
   const resetToken = crypto.randomBytes(20).toString('hex');
   
@@ -127,7 +129,7 @@ UserSchema.methods.getResetPasswordToken = function() {
     .update(resetToken)
     .digest('hex');
   
-  this.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
+  this.resetPasswordExpire = Date.now() + ttlMs;
   
   return resetToken;
 };
