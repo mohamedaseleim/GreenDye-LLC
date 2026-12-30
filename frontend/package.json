@@ -30,7 +30,7 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "NODE_ENV=production vite build",
+    "build": "NODE_ENV=production vite build && node scripts/prerender-meta.mjs",
     "preview": "vite preview",
     "test": "jest",
     "quality-gate": "node ../deployment/scripts/quality-gate.js",
