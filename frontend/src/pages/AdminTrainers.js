@@ -89,6 +89,9 @@ const AdminTrainers = () => {
   const [payoutAmount, setPayoutAmount] = useState('');
   const [payoutMethod, setPayoutMethod] = useState('bank_transfer');
   const [payoutNotes, setPayoutNotes] = useState('');
+  const [trainerEarnings, setTrainerEarnings] = useState([]);
+  const [earningAmount, setEarningAmount] = useState('');
+  const [earningDescription, setEarningDescription] = useState('');
   
   // Create trainer form data
   const [users, setUsers] = useState([]);
@@ -234,11 +237,57 @@ const AdminTrainers = () => {
   const handleViewPayouts = async (trainer) => {
     try {
       setSelectedTrainer(trainer);
-      const response = await adminService.getTrainerPayouts(trainer._id);
-      setTrainerPayouts(response.data || []);
+      const [payouts, earnings, latest] = await Promise.all([
+        adminService.getTrainerPayouts(trainer._id),
+        adminService.getTrainerEarnings(trainer._id),
+        adminService.getTrainerById(trainer._id)
+      ]);
+      setTrainerPayouts(payouts.data || []);
+      setTrainerEarnings(earnings.data || []);
+      if (latest?.data) setSelectedTrainer(latest.data);
       setOpenPayoutDialog(true);
     } catch (error) {
       toast.error('Failed to load payouts');
+      reportError('frontend.error', error);
+    }
+  };
+
+  // The company keeps the commission; the trainer gets the rest.
+  const trainerShare = gross => {
+    const rate = Number(selectedTrainer?.commissionRate ?? DEFAULT_COMMISSION_RATE);
+    const cents = Math.round(Number(gross) * 100);
+    return (cents - Math.round((cents * rate) / 100)) / 100;
+  };
+
+  const handleRecordEarning = async () => {
+    if (!earningAmount || parseFloat(earningAmount) <= 0 || !earningDescription.trim()) {
+      toast.error('Enter the gross amount and a description');
+      return;
+    }
+    try {
+      await adminService.recordTrainerEarning(selectedTrainer._id, {
+        grossAmount: parseFloat(earningAmount),
+        description: earningDescription.trim()
+      });
+      toast.success('Earnings recorded');
+      setEarningAmount('');
+      setEarningDescription('');
+      handleViewPayouts(selectedTrainer);
+      fetchTrainers();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to record earnings');
+      reportError('frontend.error', error);
+    }
+  };
+
+  const handlePayoutStatus = async (payout, status) => {
+    try {
+      await adminService.updatePayoutStatus(payout._id, { status });
+      toast.success(`Payout marked ${status}`);
+      handleViewPayouts(selectedTrainer);
+      fetchTrainers();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update payout');
       reportError('frontend.error', error);
     }
   };
@@ -1023,16 +1072,58 @@ const AdminTrainers = () => {
                 </CardContent>
               </Card>
 
+              <Typography variant="h6" sx={{ mb: 1 }}>Record Earnings</Typography>
+              <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+                Enter the gross amount of a delivered course or assignment. The company keeps {selectedTrainer.commissionRate}% and the
+                trainer's share is added to the pending balance.
+              </Typography>
+              <Grid container spacing={2} sx={{ mb: 3 }}>
+                <Grid item xs={12} md={4}>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Gross amount (USD)"
+                    value={earningAmount}
+                    onChange={(e) => setEarningAmount(e.target.value)}
+                    inputProps={{ min: 0, step: 0.01 }}
+                    helperText={earningAmount && parseFloat(earningAmount) > 0 ? `Trainer share: $${trainerShare(earningAmount).toFixed(2)}` : ' '}
+                  />
+                </Grid>
+                <Grid item xs={12} md={8}>
+                  <TextField
+                    fullWidth
+                    label="Description"
+                    value={earningDescription}
+                    onChange={(e) => setEarningDescription(e.target.value)}
+                    inputProps={{ maxLength: 500 }}
+                    helperText=" "
+                  />
+                </Grid>
+                <Grid item xs={12}>
+                  <Button
+                    variant="outlined"
+                    onClick={handleRecordEarning}
+                    disabled={!earningAmount || parseFloat(earningAmount) <= 0 || !earningDescription.trim()}
+                  >
+                    Record Earnings
+                  </Button>
+                </Grid>
+              </Grid>
+
+              <Divider sx={{ mb: 2 }} />
+
               <Typography variant="h6" sx={{ mb: 2 }}>Create New Payout</Typography>
               <Grid container spacing={2} sx={{ mb: 3 }}>
                 <Grid item xs={12} md={6}>
                   <TextField
                     fullWidth
                     type="number"
-                    label="Amount"
+                    label="Amount (USD)"
                     value={payoutAmount}
                     onChange={(e) => setPayoutAmount(e.target.value)}
-                    inputProps={{ min: 0, step: 0.01 }}
+                    inputProps={{ min: 0, step: 0.01, max: selectedTrainer.pendingPayout || 0 }}
+                    error={parseFloat(payoutAmount) > (selectedTrainer.pendingPayout || 0)}
+                    helperText={`Available: $${(selectedTrainer.pendingPayout || 0).toFixed(2)}`}
                   />
                 </Grid>
                 <Grid item xs={12} md={6}>
@@ -1064,7 +1155,7 @@ const AdminTrainers = () => {
                   <Button
                     variant="contained"
                     onClick={handleCreatePayout}
-                    disabled={!payoutAmount || parseFloat(payoutAmount) <= 0}
+                    disabled={!payoutAmount || parseFloat(payoutAmount) <= 0 || parseFloat(payoutAmount) > (selectedTrainer.pendingPayout || 0)}
                   >
                     Process Payout
                   </Button>
@@ -1084,6 +1175,7 @@ const AdminTrainers = () => {
                       <TableCell>Amount</TableCell>
                       <TableCell>Method</TableCell>
                       <TableCell>Status</TableCell>
+                      <TableCell>Actions</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -1096,9 +1188,49 @@ const AdminTrainers = () => {
                           <Chip 
                             label={payout.status} 
                             size="small"
-                            color={payout.status === 'completed' ? 'success' : 'default'}
+                            color={payout.status === 'completed' ? 'success' : payout.status === 'failed' || payout.status === 'cancelled' ? 'error' : 'default'}
                           />
                         </TableCell>
+                        <TableCell>
+                          {payout.status === 'pending' && (
+                            <Button size="small" onClick={() => handlePayoutStatus(payout, 'processing')}>Processing</Button>
+                          )}
+                          {(payout.status === 'pending' || payout.status === 'processing') && (
+                            <>
+                              <Button size="small" color="success" onClick={() => handlePayoutStatus(payout, 'completed')}>Completed</Button>
+                              <Button size="small" color="warning" onClick={() => handlePayoutStatus(payout, 'failed')}>Failed</Button>
+                              <Button size="small" color="error" onClick={() => handlePayoutStatus(payout, 'cancelled')}>Cancel</Button>
+                            </>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+
+              <Typography variant="h6" sx={{ mt: 3, mb: 2 }}>Earnings History</Typography>
+              {trainerEarnings.length === 0 ? (
+                <Alert severity="info">No earnings recorded yet</Alert>
+              ) : (
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Date</TableCell>
+                      <TableCell>Description</TableCell>
+                      <TableCell>Gross</TableCell>
+                      <TableCell>Commission</TableCell>
+                      <TableCell>Trainer share</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {trainerEarnings.map((earning) => (
+                      <TableRow key={earning._id}>
+                        <TableCell>{new Date(earning.createdAt).toLocaleDateString()}</TableCell>
+                        <TableCell>{earning.description}</TableCell>
+                        <TableCell>${earning.grossAmount.toFixed(2)}</TableCell>
+                        <TableCell>{earning.commissionRate}% (${earning.commissionAmount.toFixed(2)})</TableCell>
+                        <TableCell>${earning.trainerAmount.toFixed(2)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -31,6 +31,10 @@ const adminService = {
   getTrainerMetrics: id => request('get', `${ADMIN_URL}/trainers/${id}/metrics`),
   getTrainerPayouts: (id, params = {}) => request('get', `${ADMIN_URL}/trainers/${id}/payouts`, undefined, { params }),
   createPayout: (id, data) => request('post', `${ADMIN_URL}/trainers/${id}/payouts`, data),
+  updatePayoutStatus: (payoutId, data) => request('put', `${ADMIN_URL}/trainers/payouts/${payoutId}`, data),
+  getTrainerEarnings: id => request('get', `${ADMIN_URL}/trainers/${id}/earnings`),
+  recordTrainerEarning: (id, data) => request('post', `${ADMIN_URL}/trainers/${id}/earnings`, data),
+  getTrainerById: id => request('get', `${ADMIN_URL}/trainers/${id}`),
 
   getUsers: (params = {}) => request('get', `${BASE_URL}/api/users`, undefined, { params }),
   getCredentialRecipients: () => request('get', `${BASE_URL}/api/users`, undefined, { params: { limit: 100 } }),
