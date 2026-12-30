@@ -31,6 +31,21 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://consulting.greendye.org/join</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://consulting.greendye.org/where-we-work</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://consulting.greendye.org/how-we-select-experts</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://consulting.greendye.org/verify/certificate</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

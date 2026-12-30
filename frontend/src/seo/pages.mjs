@@ -50,6 +50,24 @@ export const PAGES = [
       'Check that a consultant or trainer is accredited by GreenDye for Training and Consultancy using their ID.',
   },
   {
+    path: '/join',
+    title: 'Join our network',
+    description:
+      'Apply to join the GreenDye for Training and Consultancy network of vetted trainers and consultants serving the United States, the Gulf, the Middle East, Africa and Asia.',
+  },
+  {
+    path: '/where-we-work',
+    title: 'Where we work and our compliance policy',
+    description:
+      'Regions served by GreenDye for Training and Consultancy, and the countries excluded under its U.S. sanctions and anti-corruption compliance policy.',
+  },
+  {
+    path: '/how-we-select-experts',
+    title: 'How we select our experts',
+    description:
+      'The eight stages every GreenDye trainer and expert passes: screening, document checks, technical interview, references, pilot assignment, accreditation and ongoing review.',
+  },
+  {
     path: '/privacy',
     title: 'Privacy Policy',
     description:
