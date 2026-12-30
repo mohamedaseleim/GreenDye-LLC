@@ -1,4 +1,4 @@
-import { PAGES, pageTitle, SITE_NAME } from '../seo/pages.mjs';
+import { DEFAULT_DESCRIPTION, PAGES, pageTitle, SITE_NAME } from '../seo/pages.mjs';
 
 describe('public page titles', () => {
   it('gives every page in the sitemap a title and description', () => {
@@ -26,5 +26,12 @@ describe('public page titles', () => {
     expect(pageTitle('/services')).toBe(`Consulting services | ${SITE_NAME}`);
     expect(pageTitle('/services/')).toBe(`Consulting services | ${SITE_NAME}`);
     expect(pageTitle('/admin/pages')).toBeNull();
+  });
+
+  it('uses the same default description as index.html', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+    expect(html).toContain(`<meta name="description" content="${DEFAULT_DESCRIPTION}" />`);
   });
 });

@@ -3,6 +3,8 @@
 // the app (tab title on navigation), so both stay the same.
 export const SITE_URL = 'https://consulting.greendye.org';
 export const SITE_NAME = 'GreenDye for Training and Consultancy';
+export const DEFAULT_DESCRIPTION =
+  'GreenDye for Training and Consultancy provides consultancy, professional accreditation, project delivery, and training through an independent Moodle platform.';
 
 export const PAGES = [
   {
@@ -60,6 +62,20 @@ export const PAGES = [
       'Terms and conditions for using the GreenDye for Training and Consultancy website and services, including the SMS messaging program.',
   },
 ];
+
+const cleanPath = (pathname) =>
+  pathname && pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname || '/';
+
+// Metadata for a path: a listed page, the home page, or null for any other
+// route (CMS pages, account and admin areas).
+export const pageMeta = (pathname) => {
+  const clean = cleanPath(pathname);
+  if (clean === '/') {
+    return { path: '/', title: SITE_NAME, fullTitle: SITE_NAME, description: DEFAULT_DESCRIPTION };
+  }
+  const page = PAGES.find((item) => item.path === clean);
+  return page ? { ...page, fullTitle: `${page.title} | ${SITE_NAME}` } : null;
+};
 
 export const pageTitle = (pathname) => {
   if (pathname === '/' || pathname === '') return SITE_NAME;
