@@ -14,10 +14,7 @@ describe('Media Management Security Tests', () => {
   beforeAll(async () => {
     // Connect to test database
     if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/greendye-test', {
-        useNewUrlParser: true,
-        useUnifiedTopology: true
-      });
+      await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/greendye-test');
     }
 
     // Create admin user
