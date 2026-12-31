@@ -18,6 +18,6 @@ if (fs.existsSync(backendEnv)) {
 check('frontend production env exists', fs.existsSync(path.join(root,'frontend','.env.production')));
 check('private uploads not under public html', !path.resolve(root,'backend','private_uploads').includes('public_html'));
 check('production compose exists', fs.existsSync(path.join(root,'docker-compose.production.yml')));
-check('Node 20 runtime', Number(process.versions.node.split('.')[0])===20, process.version);
+check('Node 24 runtime', Number(process.versions.node.split('.')[0])===24, process.version);
 console.log(JSON.stringify({timestamp:new Date().toISOString(),nonce:crypto.randomBytes(8).toString('hex'),checks},null,2));
 if(failures.length){console.error(`Preflight failed: ${failures.join(', ')}`);process.exit(1)}

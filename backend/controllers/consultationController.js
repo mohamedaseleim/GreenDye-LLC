@@ -181,7 +181,7 @@ exports.updateService = async (req, res, next) => {
       req.params.id,
       payload,
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true
       }
     );
@@ -314,7 +314,7 @@ exports.updateRequestStatus = async (req, res, next) => {
       req.params.id,
       { status: req.body.status },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true
       }
     );

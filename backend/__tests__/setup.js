@@ -25,9 +25,13 @@ jest.setTimeout(30000);
 beforeAll(async () => {
   // Connect to test database if not already connected
   if (mongoose.connection.readyState === 0) {
+    // MongoDB driver 7 loads the "os" module with a dynamic import(), which
+    // Jest's sandbox refuses. The driver then sends an empty client document and
+    // the server rejects the handshake, so tests pass the module directly.
+    // The short timeout shows a real connection error before the hook times out.
     await mongoose.connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true
+      serverSelectionTimeoutMS: 15000,
+      runtimeAdapters: { os: require('os') }
     });
   }
 }, 30000);

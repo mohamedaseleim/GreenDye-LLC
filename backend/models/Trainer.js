@@ -173,9 +173,8 @@ const TrainerSchema = new mongoose.Schema({
 });
 
 // Update updatedAt timestamp
-TrainerSchema.pre('save', function(next) {
+TrainerSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Create indexes

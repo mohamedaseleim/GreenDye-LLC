@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-22.04
     strategy:
       matrix:
-        node: [20.x]
+        node: [24.x]
     steps:
       - uses: actions/checkout@v4
       - name: Start MongoDB replica set

@@ -12,7 +12,7 @@ const getOrCreateSettings = async () => {
     {},
     { $setOnInsert: {} },
     { 
-      new: true, 
+      returnDocument: 'after', 
       upsert: true,
       runValidators: true,
     }

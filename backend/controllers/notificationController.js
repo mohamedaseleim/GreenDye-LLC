@@ -2,7 +2,8 @@ const logger = require('../utils/logger');
 const Notification = require('../models/Notification');
 const NotificationPreferences = require('../models/NotificationPreferences');
 const nodemailer = require('nodemailer');
-const admin = require('firebase-admin');
+const { initializeApp, cert, getApps } = require('firebase-admin/app');
+const { getMessaging } = require('firebase-admin/messaging');
 const { createEmailTemplate } = require('../services/emailService');
 const { escapeHtml } = require('../utils/html');
 
@@ -40,12 +41,19 @@ const notificationEmailHtml = ({ title, message, link, buttonText, language }) =
 };
 
 // Initialize Firebase Admin for push notifications
+// (modular API: firebase-admin 14 removed the old admin.* namespace).
+// Push is skipped when FIREBASE_SERVICE_ACCOUNT is not set.
 const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) : null;
-if (serviceAccount && !admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
-}
+const firebaseApp = serviceAccount
+  ? (getApps()[0] || initializeApp({ credential: cert(serviceAccount) }))
+  : null;
+
+// Tokens that Firebase reports as no longer valid; other failures may be
+// temporary, so those tokens are kept.
+const INVALID_TOKEN_CODES = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token'
+]);
 
 // Create email transporter
 const transporter = nodemailer.createTransport({
@@ -327,7 +335,7 @@ async function sendPushNotification(notification) {
     if (!preferences) {
       preferences = await NotificationPreferences.create({ user: user._id });
     }
-    if (!preferences.pushEnabled) return;
+    if (!preferences.pushEnabled || !firebaseApp) return;
     const language = preferences.preferredLanguage || user.preferredLanguage || 'en';
     const title = notification.title.get(language) || notification.title.get('en');
     const body = notification.message.get(language) || notification.message.get('en');
@@ -343,10 +351,12 @@ async function sendPushNotification(notification) {
       },
       tokens
     };
-    const response = await admin.messaging().sendMulticast(message);
+    // sendMulticast was removed from firebase-admin; sendEachForMulticast
+    // replaces it with the same per-token responses.
+    const response = await getMessaging(firebaseApp).sendEachForMulticast(message);
     const invalidTokens = [];
     response.responses.forEach((resp, idx) => {
-      if (!resp.success) {
+      if (!resp.success && INVALID_TOKEN_CODES.has(resp.error?.code)) {
         invalidTokens.push(tokens[idx]);
       }
     });
@@ -354,6 +364,7 @@ async function sendPushNotification(notification) {
       preferences.fcmTokens = preferences.fcmTokens.filter(token => !invalidTokens.includes(token));
       await preferences.save();
     }
+    if (response.successCount === 0) return;
     notification.pushSent = true;
     notification.pushSentAt = Date.now();
     await notification.save();
@@ -378,3 +389,4 @@ exports.createNotificationUtil = async (userId, type, titleObj, messageObj, data
   }
 };
 exports.notificationEmailHtml = notificationEmailHtml;
+exports.sendPushNotification = sendPushNotification;

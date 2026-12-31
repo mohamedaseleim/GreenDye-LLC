@@ -80,7 +80,7 @@ const AnnouncementSchema = new mongoose.Schema({
 });
 
 // Update timestamp on save
-AnnouncementSchema.pre('save', function(next) {
+AnnouncementSchema.pre('save', function() {
   this.updatedAt = Date.now();
   
   // Auto-update status based on dates
@@ -91,8 +91,6 @@ AnnouncementSchema.pre('save', function(next) {
   if (this.status === 'active' && this.endDate && this.endDate <= now) {
     this.status = 'expired';
   }
-  
-  next();
 });
 
 // Indexes

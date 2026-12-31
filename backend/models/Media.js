@@ -84,9 +84,8 @@ const MediaSchema = new mongoose.Schema({
 });
 
 // Update timestamp on save
-MediaSchema.pre('save', function(next) {
+MediaSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Indexes

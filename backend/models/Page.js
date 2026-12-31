@@ -112,11 +112,10 @@ const PageSchema = new mongoose.Schema({
 });
 
 // Update timestamp and publish date on save
-PageSchema.pre('save', function(next) {
+PageSchema.pre('save', function() {
   if (this.status === 'published' && !this.publishedAt) {
     this.publishedAt = Date.now();
   }
-  next();
 });
 
 // Indexes

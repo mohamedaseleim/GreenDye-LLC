@@ -57,9 +57,8 @@ const EmailNewsletterSchema = new mongoose.Schema({
 });
 
 // Update updatedAt timestamp
-EmailNewsletterSchema.pre('save', function(next) {
+EmailNewsletterSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Indexes for efficient querying

@@ -25,7 +25,7 @@ exports.updateNotificationPreferences = async (req, res, next) => {
     const preferences = await NotificationPreferences.findOneAndUpdate(
       { user: userId },
       update,
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     );
 
     return res.json({ success: true, data: preferences });

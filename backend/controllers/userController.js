@@ -431,7 +431,7 @@ exports.updateUser = async (req, res, next) => {
       req.params.id,
       { $set: updates },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true
       }
     ).select('-password');
