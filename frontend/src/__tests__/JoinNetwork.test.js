@@ -71,6 +71,14 @@ describe('JoinNetwork form', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
+  it('keeps the bot check out of sight and out of browser autofill', async () => {
+    renderPage();
+    const field = await screen.findByTestId('bot-check');
+    expect(field).not.toBeVisible();
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(field.getAttribute('name')).not.toMatch(/company|website|url/i);
+  });
+
   it('shows the errors of a step before moving on', async () => {
     renderPage();
     next();

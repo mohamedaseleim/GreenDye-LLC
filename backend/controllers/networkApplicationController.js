@@ -74,6 +74,11 @@ exports.submitApplication = async (req, res, next) => {
     }
 
     const automated = rules.automatedReason(data);
+    if (automated) {
+      // Logged without personal data, so a real person caught by a check
+      // shows up in the logs.
+      logger.warn('network_application.ignored', { reason: automated });
+    }
     if (automated === 'honeypot') {
       // Answer as if it worked, so the bot learns nothing. Nothing is kept.
       return res.status(201).json({ success: true, data: {} });

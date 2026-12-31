@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 const PublicInquiry =
   require('../models/PublicInquiry');
@@ -57,6 +58,9 @@ exports.createPublicInquiry =
         );
 
       if (payload.companyWebsite) {
+        // Logged without personal data, so a real person caught by the
+        // bot check shows up in the logs.
+        logger.warn('public_inquiry.ignored', { reason: 'honeypot' });
         return res.status(201).json({
           success: true,
           message:

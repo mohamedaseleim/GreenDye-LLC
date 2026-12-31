@@ -325,9 +325,14 @@ export default function JoinNetwork() {
           {t('join_stepCount', { current: step + 1, total: STEPS.length })} · {t(STEPS[step])}
         </Typography>
 
-        {/* Hidden from people; bots that fill it are ignored. */}
-        <Box aria-hidden="true" sx={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
-          <TextField label="Company website" name="companyWebsite" tabIndex={-1} autoComplete="off" value={form.companyWebsite} onChange={e => set('companyWebsite', e.target.value)} />
+        {/* Bot check: bots that fill every field in the page are ignored.
+            display:none keeps browser autofill out of it (an off-screen
+            "Company website" field was being autofilled, so real
+            applications were dropped). The name and label give autofill
+            nothing to match, and one-time-code is never filled from
+            saved addresses. */}
+        <Box aria-hidden="true" sx={{ display: 'none' }}>
+          <TextField label="Leave this field empty" name="hp_leave_empty" value={form.companyWebsite} onChange={e => set('companyWebsite', e.target.value)} inputProps={{ tabIndex: -1, autoComplete: 'one-time-code', 'data-testid': 'bot-check' }} />
         </Box>
 
         {step === 0 && (
