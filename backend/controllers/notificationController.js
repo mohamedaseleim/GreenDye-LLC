@@ -2,8 +2,42 @@ const logger = require('../utils/logger');
 const Notification = require('../models/Notification');
 const NotificationPreferences = require('../models/NotificationPreferences');
 const nodemailer = require('nodemailer');
-const mjml = require('mjml');
 const admin = require('firebase-admin');
+const { createEmailTemplate } = require('../services/emailService');
+const { escapeHtml } = require('../utils/html');
+
+// Only http(s) links are placed in emails. A site path such as "/projects/1"
+// becomes a full address on the site.
+const emailLink = link => {
+  const value = String(link || '').trim();
+  if (!value) return '';
+  try {
+    const base = process.env.FRONTEND_URL || 'https://consulting.greendye.org';
+    const url = value.startsWith('/') && !value.startsWith('//') ? new URL(value, base) : new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
+  } catch (_error) {
+    return '';
+  }
+};
+
+// The notification email. Title and message are plain text, so they are
+// escaped rather than inserted as markup.
+const notificationEmailHtml = ({ title, message, link, buttonText, language }) => {
+  const href = emailLink(link);
+  const dir = language === 'ar' ? 'rtl' : 'ltr';
+  const button = href
+    ? `<p><a class="button" href="${escapeHtml(href)}">${escapeHtml(buttonText)}</a></p>`
+    : '';
+  const content = `
+    <div dir="${dir}">
+      <h2 style="color:#2e7d32;font-size:20px;margin-top:0">${escapeHtml(title)}</h2>
+      <p style="white-space:pre-line">${escapeHtml(message)}</p>
+      ${button}
+      <hr style="border:none;border-top:1px solid #eeeeee">
+      <p style="font-size:12px;color:#666666">This is an automated message from GreenDye for Training and Consultancy. Please do not reply.</p>
+    </div>`;
+  return createEmailTemplate(content, { title: escapeHtml(title) });
+};
 
 // Initialize Firebase Admin for push notifications
 const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) : null;
@@ -260,26 +294,13 @@ async function sendEmailNotification(notification) {
     const emailMessage = notification.message.get(language) || notification.message.get('en');
     const buttonText = language === 'ar' ? 'عرض التفاصيل' : 'View Details';
 
-    const linkButton = notification.link
-      ? `<mj-button background-color="#2e7d32" color="#ffffff" href="${notification.link}">${buttonText}</mj-button>`
-      : '';
-
-    const mjmlTemplate = `
-      <mjml>
-        <mj-body>
-          <mj-section>
-            <mj-column>
-              <mj-text font-size="20px" color="#2e7d32">${emailTitle}</mj-text>
-              <mj-text>${emailMessage}</mj-text>
-              ${linkButton}
-              <mj-divider border-color="#eeeeee"></mj-divider>
-              <mj-text font-size="12px" color="#666666">This is an automated message from GreenDye for Training and Consultancy. Please do not reply.</mj-text>
-            </mj-column>
-          </mj-section>
-        </mj-body>
-      </mjml>
-    `;
-    const htmlOutput = mjml(mjmlTemplate).html;
+    const htmlOutput = notificationEmailHtml({
+      title: emailTitle,
+      message: emailMessage,
+      link: notification.link,
+      buttonText,
+      language
+    });
 
     const mailOptions = {
       from: `"GreenDye for Training and Consultancy" <${process.env.SMTP_USER}>`,
@@ -356,3 +377,4 @@ exports.createNotificationUtil = async (userId, type, titleObj, messageObj, data
     logger.error('Create notification util error:', error);
   }
 };
+exports.notificationEmailHtml = notificationEmailHtml;
