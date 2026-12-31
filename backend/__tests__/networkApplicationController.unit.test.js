@@ -64,6 +64,8 @@ const Trainer = require('../models/Trainer');
 const Consultant = require('../models/Consultant');
 const { sendEmail } = require('../services/emailService');
 const { DECLARATIONS } = require('../utils/networkApplication');
+const logger = require('../utils/logger');
+const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
 const controller = require('../controllers/networkApplicationController');
 
 const formData = (overrides = {}) => ({
@@ -185,6 +187,7 @@ describe('submitting an application', () => {
     expect(res.statusCode).toBe(201);
     expect(res.body.data).toEqual({});
     expect(NetworkApplication.create).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledWith('network_application.ignored', { reason: 'honeypot' });
   });
 
   it('reports the field of an invalid value', async () => {

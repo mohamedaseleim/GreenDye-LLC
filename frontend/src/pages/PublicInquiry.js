@@ -365,13 +365,9 @@ const PublicInquiry = () => {
 
               <Box
                 aria-hidden="true"
-                sx={{
-                  position: 'absolute',
-                  left: '-10000px',
-                  width: 1,
-                  height: 1,
-                  overflow: 'hidden'
-                }}
+                // display:none keeps browser autofill out of the bot check;
+                // an off-screen field can be autofilled.
+                sx={{ display: 'none' }}
               >
                 <TextField
                   id="public-inquiry-check"
