@@ -37,6 +37,9 @@ const UPLOAD_ERRORS = {
 
 const upload = multer({
   storage: multer.memoryStorage(),
+  // Browsers send file names as UTF-8; multer's default (latin1) turned
+  // Arabic names into mojibake.
+  defParamCharset: 'utf8',
   limits: {
     fileSize: rules.MAX_FILE_BYTES,
     files: 1 + rules.MAX_CERTIFICATES,
