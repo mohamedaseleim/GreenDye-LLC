@@ -9,7 +9,8 @@ jest.mock('../controllers/networkApplicationController', () => {
     ...actual,
     submitApplication: (req, res) => res.status(201).json({
       fields: Object.keys(req.body || {}),
-      files: Object.fromEntries(Object.entries(req.files || {}).map(([key, list]) => [key, list.length]))
+      files: Object.fromEntries(Object.entries(req.files || {}).map(([key, list]) => [key, list.length])),
+      names: Object.values(req.files || {}).flat().map(file => file.originalname)
     })
   };
 });
@@ -34,7 +35,18 @@ describe('POST /api/network-applications', () => {
       .attach('certificates', PDF, { filename: 'one.pdf', contentType: 'application/pdf' });
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ fields: ['data'], files: { cv: 1, certificates: 1 } });
+    expect(res.body).toEqual({ fields: ['data'], files: { cv: 1, certificates: 1 }, names: ['cv.pdf', 'one.pdf'] });
+  });
+
+  it('keeps Arabic file names as sent (UTF-8)', async () => {
+    const name = 'شهادة لجنة أخلاقيات البحث العلمي.pdf';
+    const res = await request(app)
+      .post('/api/network-applications')
+      .field('data', '{}')
+      .attach('cv', PDF, { filename: name, contentType: 'application/pdf' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.names).toEqual([name]);
   });
 
   it('answers 400 naming the field for a file over 5 MB', async () => {

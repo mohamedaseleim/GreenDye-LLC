@@ -113,6 +113,9 @@ const fileFilter = (req, file, cb) => {
 // Multer upload configuration
 const upload = multer({
   storage: storage,
+  // Browsers send file names as UTF-8; multer's default (latin1) turned
+  // Arabic names into mojibake.
+  defParamCharset: 'utf8',
   limits: {
     fileSize: 50 * 1024 * 1024 // 50MB limit
   },
