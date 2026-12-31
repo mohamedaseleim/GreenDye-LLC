@@ -1,5 +1,6 @@
 // Older suites that are not part of the unit or integration configs.
 module.exports = {
+  ...require('./jest.esm'),
   testEnvironment: 'node',
   testMatch: ['**/__tests__/**/*.test.js'],
   testPathIgnorePatterns: [
