@@ -25,7 +25,8 @@ jest.setTimeout(30000);
 beforeAll(async () => {
   // Connect to test database if not already connected
   if (mongoose.connection.readyState === 0) {
-    await mongoose.connect(process.env.MONGODB_URI);
+    // Fail before the 30 s hook timeout so the real connection error is shown
+    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
   }
 }, 30000);
 
