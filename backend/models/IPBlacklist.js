@@ -53,9 +53,8 @@ IPBlacklistSchema.index({ ipAddress: 1, isActive: 1 });
 IPBlacklistSchema.index({ isActive: 1, expiresAt: 1 });
 
 // Pre-save middleware to update updatedAt
-IPBlacklistSchema.pre('save', function(next) {
+IPBlacklistSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('IPBlacklist', IPBlacklistSchema);

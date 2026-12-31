@@ -97,7 +97,7 @@ exports.updateCampaign = async (req, res, next) => {
     campaign = await EmailCampaign.findByIdAndUpdate(
       req.params.id,
       sanitizedBody,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     
     res.status(200).json({
@@ -330,7 +330,7 @@ exports.updateNewsletter = async (req, res, next) => {
     newsletter = await EmailNewsletter.findByIdAndUpdate(
       req.params.id,
       sanitizedBody,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     
     res.status(200).json({

@@ -86,21 +86,19 @@ const UserSchema = new mongoose.Schema({
 });
 
 // Encrypt password before saving
-UserSchema.pre('save', async function(next) {
+UserSchema.pre('save', async function() {
   if (!this.isModified('password')) {
-    return next();
+    return;
   }
   
   const rounds = parseInt(process.env.BCRYPT_ROUNDS, 10);
   const salt = await bcrypt.genSalt(isNaN(rounds) ? 10 : rounds);
   this.password = await bcrypt.hash(this.password, salt);
-  next();
 });
 
 // Update updatedAt timestamp
-UserSchema.pre('save', function(next) {
+UserSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Compare password method

@@ -74,9 +74,8 @@ const EmailCampaignSchema = new mongoose.Schema({
 });
 
 // Update updatedAt timestamp
-EmailCampaignSchema.pre('save', function(next) {
+EmailCampaignSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Indexes for efficient querying

@@ -83,13 +83,12 @@ PaymentSchema.index({ transactionId: 1 });
 PaymentSchema.index({ createdAt: -1 });
 
 // Generate invoice number before saving
-PaymentSchema.pre('save', function (next) {
+PaymentSchema.pre('save', function () {
   if (!this.invoice.invoiceNumber && this.status === 'completed') {
     const year = new Date().getFullYear();
     const random = Math.random().toString(36).substring(2, 8).toUpperCase();
     this.invoice.invoiceNumber = `INV-${year}-${random}`;
   }
-  next();
 });
 
 module.exports = mongoose.model('Payment', PaymentSchema);

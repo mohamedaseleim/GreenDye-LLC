@@ -101,7 +101,7 @@ exports.updateContactMessage = async (req, res, next) => {
       req.params.id,
       { $set: allowed },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true
       }
     );

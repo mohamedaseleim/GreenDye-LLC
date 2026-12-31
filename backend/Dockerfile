@@ -1,4 +1,4 @@
-FROM node:20.18.3-alpine3.21
+FROM node:24.24.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 RUN apk add --no-cache tini curl clamav su-exec mongodb-tools && freshclam && addgroup -S green && adduser -S green -G green

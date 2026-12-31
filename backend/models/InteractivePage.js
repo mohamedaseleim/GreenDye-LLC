@@ -181,7 +181,7 @@ InteractivePageSchema.index({
 
 InteractivePageSchema.pre(
   'validate',
-  function validateLocalizedContent(next) {
+  function validateLocalizedContent() {
     const page = this;
 
     const hasTitle =
@@ -192,10 +192,8 @@ InteractivePageSchema.pre(
       );
 
     if (!hasTitle) {
-      return next(
-        new Error(
-          'At least one localized title is required'
-        )
+      throw new Error(
+        'At least one localized title is required'
       );
     }
 
@@ -207,20 +205,16 @@ InteractivePageSchema.pre(
       );
 
     if (!hasHtml) {
-      return next(
-        new Error(
-          'At least one localized HTML document is required'
-        )
+      throw new Error(
+        'At least one localized HTML document is required'
       );
     }
-
-    next();
   }
 );
 
 InteractivePageSchema.pre(
   'save',
-  function maintainPublishedState(next) {
+  function maintainPublishedState() {
     if (
       this.isModified('status')
       && this.status === 'published'
@@ -235,8 +229,6 @@ InteractivePageSchema.pre(
     ) {
       this.publishedAt = null;
     }
-
-    next();
   }
 );
 

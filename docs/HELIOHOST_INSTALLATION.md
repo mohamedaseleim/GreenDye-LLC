@@ -31,7 +31,7 @@ This comprehensive, step-by-step guide will help you install and configure Green
 - **Operating System**: Ubuntu 22.04 LTS (should come pre-installed)
 - **Control Panel**: Hestia Control Panel v1.9.4 or newer (included with Heliohost VPS)
 - **Root Access**: SSH access as root or sudo user
-- **Software**: Will install Node.js 20.x LTS and MongoDB 6.0
+- **Software**: Will install Node.js 24.x LTS and MongoDB 6.0
 
 ### 2. Domain Name
 - A registered domain name (e.g., youracademy.com)
@@ -170,13 +170,13 @@ You should see an `admin` directory. We'll use this for deployment.
 
 ## Step 3: Install Required Dependencies
 
-### 3.1 Install Node.js 20 LTS
+### 3.1 Install Node.js 24 LTS
 
 Node.js is required for running the GreenDye backend:
 
 ```bash
-# Add NodeSource repository for Node.js 20.x LTS
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+# Add NodeSource repository for Node.js 24.x LTS
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 
 # Install Node.js and npm
 apt-get install -y nodejs
@@ -1978,4 +1978,4 @@ Happy teaching and learning! 🌿📚🎓
 
 **Last Updated**: November 2025  
 **Guide Version**: 1.1  
-**Compatible with**: GreenDye v1.2.0+, Hestia CP v1.9.4+, Ubuntu 22.04 LTS, Node.js 20.x LTS, MongoDB 6.0+
+**Compatible with**: GreenDye v1.2.0+, Hestia CP v1.9.4+, Ubuntu 22.04 LTS, Node.js 24.x LTS, MongoDB 6.0+

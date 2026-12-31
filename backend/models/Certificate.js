@@ -152,9 +152,8 @@ const CertificateSchema = new mongoose.Schema({
 });
 
 
-CertificateSchema.pre('validate', function(next) {
+CertificateSchema.pre('validate', function() {
   if (!this.user && !String(this.recipientName || '').trim()) this.invalidate('recipientName', 'recipientName or user is required');
-  next();
 });
 
 // Build the public verification URL and QR code before saving (idempotent)

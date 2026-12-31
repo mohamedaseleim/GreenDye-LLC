@@ -104,7 +104,7 @@ describe('createPayout', () => {
     expect(Trainer.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: 'trainer-1', pendingPayout: { $gte: 50 } },
       { $inc: { pendingPayout: -50 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(res.status).toHaveBeenCalledWith(201);
     expect(TrainerPayout.create.mock.calls[0][0][0]).toMatchObject({ amount: 50, currency: 'USD', status: 'pending' });

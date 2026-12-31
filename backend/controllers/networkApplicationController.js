@@ -255,7 +255,7 @@ exports.updateApplicationStatus = async (req, res, next) => {
     const data = await NetworkApplication.findOneAndUpdate(
       { _id: current._id, status: current.status, 'converted.at': { $exists: false } },
       update,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).select(HIDDEN);
     if (!data) {
       return res.status(409).json({ success: false, message: 'The application was changed by someone else; reload it and try again' });
@@ -276,7 +276,7 @@ exports.addApplicationNote = async (req, res, next) => {
     const data = await NetworkApplication.findByIdAndUpdate(
       req.params.id,
       { $push: { notes: { text, by: req.user._id, at: new Date() } } },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).select(HIDDEN).populate('notes.by', 'name email');
     if (!data) return res.status(404).json({ success: false, message: 'Application not found' });
     await audit(req, 'network_application.note', 'NetworkApplication', data._id, null, { count: data.notes.length });
@@ -358,7 +358,7 @@ exports.convertApplication = async (req, res, next) => {
     claimed = await NetworkApplication.findOneAndUpdate(
       { _id: req.params.id, status: 'accepted', 'converted.at': { $exists: false } },
       { $set: { 'converted.at': new Date(), 'converted.by': req.user._id } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select(HIDDEN);
     if (!claimed) {
       const exists = await NetworkApplication.exists({ _id: req.params.id });
@@ -406,7 +406,7 @@ exports.convertApplication = async (req, res, next) => {
           ...(consultant ? { 'converted.consultant': consultant._id } : {})
         }
       },
-      { new: true }
+      { returnDocument: 'after' }
     ).select(HIDDEN);
 
     const base = process.env.FRONTEND_URL || process.env.PUBLIC_BASE_URL || '';
