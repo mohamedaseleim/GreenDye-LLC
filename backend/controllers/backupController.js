@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const fs = require('fs').promises;
 const path = require('path');
 const archiver = require('archiver');
-const extract = require('extract-zip');
+const { safeExtractZip: extract } = require('../utils/safeExtractZip');
 const mongoose = require('mongoose');
 
 // Helper function to spawn a process and return a promise
