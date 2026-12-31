@@ -13,6 +13,17 @@ const ConsultantSchema = new mongoose.Schema({
   verificationStatus: { type: String, enum: ['pending','under_review','verified','rejected','suspended','expired','revoked'], default: 'pending', index: true },
   accreditationNumber: { type: String, unique: true, sparse: true },
   accreditationIssueDate: Date, accreditationExpiryDate: Date,
-  verificationUrl: String, qrCode: String, isPublic: { type: Boolean, default: true }
+  verificationUrl: String, qrCode: String, isPublic: { type: Boolean, default: true },
+  // Set by the admin Consultants page.
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: Date,
+  reviewNotes: { type: String, maxlength: 2000 },
+  statusHistory: [{
+    _id: false,
+    status: String,
+    at: { type: Date, default: Date.now },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    note: { type: String, maxlength: 2000 }
+  }]
 }, { timestamps: true });
 module.exports = mongoose.model('Consultant', ConsultantSchema);

@@ -357,7 +357,8 @@ const consultantFrom = (application, user) => ({
 // Creates the trainer and/or consultant profile of an accepted
 // application, with an account for the applicant if they have none.
 // The profile starts "under review": accreditation (number, QR code and
-// public page) is issued later from the trainers page, after the pilot.
+// public page) is issued later, after the pilot, from the Trainers page
+// for trainers and the Consultants page for consultants.
 exports.convertApplication = async (req, res, next) => {
   const created = { user: null, trainer: null, consultant: null };
   let claimed = null;
