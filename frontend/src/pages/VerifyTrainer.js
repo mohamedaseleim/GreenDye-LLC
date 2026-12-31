@@ -21,8 +21,23 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Search, Person, Verified, School } from '@mui/icons-material';
 import apiClient from '../services/apiClient';
 
+// The consultant record in the shape the page shows for trainers.
+export const consultantView = (data = {}, status) => ({
+  kind: 'consultant',
+  trainerId: data.consultantId,
+  fullName: data.fullName,
+  title: data.professionalTitle,
+  expertise: [...(data.expertise || []), ...(data.industries || [])],
+  experience: data.yearsOfExperience,
+  verificationDate: data.accreditationIssueDate,
+  accreditationNumber: data.accreditationNumber,
+  accreditationExpiryDate: data.accreditationExpiryDate,
+  verificationStatus: status
+});
+
 const VerifyTrainer = () => {
-  const { trainerId: urlTrainerId } = useParams();
+  const { trainerId: urlTrainerParam, consultantId: urlConsultantId } = useParams();
+  const urlTrainerId = urlTrainerParam || urlConsultantId;
   const [searchParams] = useSearchParams();
   const qrTrainerId = searchParams.get('id');
   
@@ -43,10 +58,13 @@ const VerifyTrainer = () => {
   const handleVerify = async (e) => {
     if (e) e.preventDefault();
     
-    if (!trainerId.trim()) {
-      setError('Please enter a trainer ID');
+    const id = trainerId.trim();
+    if (!id) {
+      setError('Please enter a trainer or consultant ID');
       return;
     }
+    // Consultant IDs start with CO-; everything else is looked up as a trainer.
+    const isConsultant = /^CO-/i.test(id);
 
     setLoading(true);
     setError('');
@@ -55,17 +73,19 @@ const VerifyTrainer = () => {
 
     try {
       const response = await apiClient.get(
-        `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/verify/trainer/${trainerId}`
+        `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/verify/${isConsultant ? 'consultant' : 'trainer'}/${encodeURIComponent(id)}`
       );
-      
-      setTrainer({ ...response.data.data, verificationStatus: response.data.status });
+
+      setTrainer(isConsultant
+        ? consultantView(response.data.data, response.data.status)
+        : { ...response.data.data, verificationStatus: response.data.status });
       setVerified(response.data.verified);
       
       if (!response.data.verified) {
         setError(response.data.message);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Trainer not found or verification failed');
+      setError(err.response?.data?.message || 'Not found or verification failed');
       setVerified(false);
     } finally {
       setLoading(false);
@@ -78,8 +98,12 @@ const VerifyTrainer = () => {
       case 'verified':
         return 'success';
       case 'pending':
+      case 'under_review':
         return 'warning';
       case 'rejected':
+      case 'suspended':
+      case 'revoked':
+      case 'expired':
         return 'error';
       default:
         return 'default';
@@ -107,7 +131,7 @@ const VerifyTrainer = () => {
           Consultant/Trainer Verification
         </Typography>
         <Typography variant="body1" color="text.secondary" align="center" sx={{ mb: 4 }}>
-          Enter a Trainer ID or scan a QR code to verify a trainer's credentials
+          Enter a trainer or consultant ID, or scan a QR code, to verify their credentials
         </Typography>
 
         {/* Search Form */}
@@ -116,8 +140,8 @@ const VerifyTrainer = () => {
             <Grid item xs={12} sm={9}>
               <TextField
                 fullWidth
-                label="Trainer ID"
-                placeholder="e.g., TR-ABC123"
+                label="Trainer or consultant ID"
+                placeholder="e.g., TR-ABC123 or CO-ABC12345"
                 value={trainerId}
                 onChange={(e) => setTrainerId(e.target.value)}
                 disabled={loading}
@@ -161,7 +185,7 @@ const VerifyTrainer = () => {
                     fontSize: '3rem',
                   }}
                 >
-                  {trainer.verificationStatus === 'approved' ? (
+                  {['approved', 'verified'].includes(trainer.verificationStatus) ? (
                     <Verified sx={{ fontSize: 60 }} />
                   ) : (
                     <Person sx={{ fontSize: 60 }} />
@@ -181,12 +205,34 @@ const VerifyTrainer = () => {
                 {/* Trainer ID */}
                 <Grid item xs={12} sm={6}>
                   <Typography variant="subtitle2" color="text.secondary">
-                    Trainer ID
+                    {trainer.kind === 'consultant' ? 'Consultant ID' : 'Trainer ID'}
                   </Typography>
                   <Typography variant="body1" fontWeight="medium">
                     {trainer.trainerId || 'N/A'}
                   </Typography>
                 </Grid>
+
+                {trainer.accreditationNumber && (
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="subtitle2" color="text.secondary">
+                      Accreditation number
+                    </Typography>
+                    <Typography variant="body1" fontWeight="medium">
+                      {trainer.accreditationNumber}
+                    </Typography>
+                  </Grid>
+                )}
+
+                {trainer.accreditationExpiryDate && (
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="subtitle2" color="text.secondary">
+                      Valid until
+                    </Typography>
+                    <Typography variant="body1" fontWeight="medium">
+                      {new Date(trainer.accreditationExpiryDate).toLocaleDateString()}
+                    </Typography>
+                  </Grid>
+                )}
 
                 {/* Full Name */}
                 <Grid item xs={12} sm={6}>
