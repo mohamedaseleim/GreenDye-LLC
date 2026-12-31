@@ -216,6 +216,12 @@ SystemSettingsSchema.statics.getSettings = async function() {
 SystemSettingsSchema.statics.updateSettings = async function(updates, userId) {
   const settings = await this.getSettings();
   
+  const isPlainObject = value => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  };
+
   // Deep merge helper function with improved edge case handling
   const deepMerge = (target, source) => {
     // Handle null or undefined target
@@ -232,7 +238,10 @@ SystemSettingsSchema.statics.updateSettings = async function(updates, userId) {
         // Handle null and undefined explicitly
         if (sourceValue === null || sourceValue === undefined) {
           result[key] = sourceValue;
-        } else if (typeof sourceValue === 'object' && !Array.isArray(sourceValue)) {
+        } else if (isPlainObject(sourceValue)) {
+          // Only plain objects are merged key by key. A Date, ObjectId or
+          // other class instance is a value: merged, it became {} (for
+          // example compliance.reviewedAt), and saving failed.
           // Recursively merge nested objects
           result[key] = deepMerge(result[key] || {}, sourceValue);
         } else {
