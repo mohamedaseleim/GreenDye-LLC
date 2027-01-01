@@ -70,6 +70,11 @@
     "prettier": "^3.3.3",
     "supertest": "^6.3.3"
   },
+  "overrides": {
+    "archiver-utils": {
+      "glob": "^15.0.21"
+    }
+  },
   "engines": {
     "node": ">=24 <25",
     "npm": ">=10"
