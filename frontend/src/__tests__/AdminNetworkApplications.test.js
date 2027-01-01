@@ -83,6 +83,8 @@ describe('AdminNetworkApplications', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create network profile' }));
 
     expect(await screen.findByText(/72-hour password link was emailed/)).toBeInTheDocument();
+    // The application is for both roles, so both accreditation pages are named.
+    expect(screen.getByText(/After the pilot assignment: continue the accreditation from the Trainers page \(trainer profile\) and the Consultants page/)).toBeInTheDocument();
     expect(adminService.convertNetworkApplication).toHaveBeenCalledWith('a1');
     expect(screen.getByText(/Profile created on/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create network profile' })).not.toBeInTheDocument();

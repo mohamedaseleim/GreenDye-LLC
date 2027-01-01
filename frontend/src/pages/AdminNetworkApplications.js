@@ -141,7 +141,7 @@ function ApplicationDialog({ id, onClose, onChanged }) {
       'Network profile created with status "under review".',
       result.newAccount ? 'A new account was created and a 72-hour password link was emailed.' : 'The profile was linked to the existing account with this email.',
       result.emailSent ? '' : 'The email could not be sent: tell the applicant to use "Forgot password".',
-      'Issue the accreditation from the Trainers page after the pilot assignment.'
+      `After the pilot assignment: ${(ACCREDIT_NEXT[application?.applicationType] || ACCREDIT_NEXT.both).replace(/^Continue/, 'continue')}`
     ].filter(Boolean).join(' ')
   );
 
