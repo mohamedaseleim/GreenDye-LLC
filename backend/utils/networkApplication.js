@@ -17,6 +17,27 @@ const SECTORS = Object.freeze([
   'technology', 'construction', 'tourism', 'other'
 ]);
 
+// English names of the sectors, used when a profile is created from an
+// application (profiles store readable names, not the form's codes).
+const SECTOR_LABELS = Object.freeze({
+  agriculture: 'Agriculture',
+  food: 'Food industry',
+  industry: 'Manufacturing',
+  energy: 'Energy',
+  water: 'Water',
+  environment: 'Environment',
+  health: 'Health',
+  education: 'Education',
+  government: 'Government',
+  ngo: 'NGOs and development',
+  finance: 'Finance and banking',
+  trade: 'Trade and retail',
+  technology: 'Technology',
+  construction: 'Construction',
+  tourism: 'Tourism and hospitality',
+  other: 'Other'
+});
+
 // ISO 639-1 codes offered in the form. Names are shown in the visitor's
 // language by the browser (Intl.DisplayNames).
 const LANGUAGE_CODES = Object.freeze([
@@ -342,6 +363,7 @@ module.exports = {
   RATE_UNITS,
   REJECTED_RETENTION_MS,
   SECTORS,
+  SECTOR_LABELS,
   STATUSES,
   STATUS_TRANSITIONS,
   automatedReason,

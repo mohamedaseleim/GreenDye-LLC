@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-import VerifyTrainer, { consultantView } from '../pages/VerifyTrainer';
+import VerifyTrainer, { consultantView, statusLabel } from '../pages/VerifyTrainer';
 import apiClient from '../services/apiClient';
 
 jest.mock('../services/apiClient', () => ({ __esModule: true, default: { get: jest.fn() } }));
@@ -42,6 +42,7 @@ describe('consultant verification', () => {
     expect(screen.getByText('Consultant ID')).toBeInTheDocument();
     expect(screen.getByText('GDC-2026-ABCDEF')).toBeInTheDocument();
     expect(screen.getByText('Quality consultant')).toBeInTheDocument();
+    expect(screen.getByText('Verified')).toBeInTheDocument();
   });
 
   it('still looks up trainer ids on the trainer endpoint', async () => {
@@ -55,5 +56,11 @@ describe('consultant verification', () => {
   it('maps the consultant record for the page', () => {
     expect(consultantView({ consultantId: 'CO-1', industries: ['food'], expertise: ['ISO'] }, 'suspended'))
       .toMatchObject({ kind: 'consultant', trainerId: 'CO-1', expertise: ['ISO', 'food'], verificationStatus: 'suspended' });
+  });
+
+  it('writes the status as a label', () => {
+    expect(statusLabel('verified')).toBe('Verified');
+    expect(statusLabel('under_review')).toBe('Under review');
+    expect(statusLabel(undefined)).toBe('Unknown');
   });
 });

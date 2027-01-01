@@ -21,6 +21,13 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Search, Person, Verified, School } from '@mui/icons-material';
 import apiClient from '../services/apiClient';
 
+// "under_review" → "Under review", "verified" → "Verified".
+export const statusLabel = status => {
+  if (!status) return 'Unknown';
+  const text = String(status).replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 // The consultant record in the shape the page shows for trainers.
 export const consultantView = (data = {}, status) => ({
   kind: 'consultant',
@@ -192,7 +199,7 @@ const VerifyTrainer = () => {
                   )}
                 </Avatar>
                 <Chip
-                  label={trainer.verificationStatus || 'Unknown'}
+                  label={statusLabel(trainer.verificationStatus)}
                   color={getStatusColor(trainer.verificationStatus)}
                   size="large"
                   sx={{ fontSize: '1.1rem', py: 2, px: 3 }}
