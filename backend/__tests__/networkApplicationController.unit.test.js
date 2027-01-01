@@ -30,7 +30,7 @@ jest.mock('../models/NetworkApplication', () => ({
   deleteOne: jest.fn(),
   countDocuments: jest.fn()
 }));
-jest.mock('../models/ConsultationService', () => ({ countDocuments: jest.fn() }));
+jest.mock('../models/ConsultationService', () => ({ countDocuments: jest.fn(), find: jest.fn() }));
 jest.mock('../models/User', () => {
   const User = jest.fn(function User(data) {
     Object.assign(this, data, { _id: 'user-new' });
@@ -265,6 +265,12 @@ describe('creating the network profile', () => {
     status: 'accepted'
   };
 
+  beforeEach(() => {
+    ConsultationService.find.mockReturnValue({
+      select: () => ({ lean: async () => [{ slug: 'quality-iso', name: { en: 'Quality and ISO standards' } }] })
+    });
+  });
+
   it('creates the account, both profiles and sends the 72-hour set-up link', async () => {
     NetworkApplication.findOneAndUpdate.mockReturnValue(query(accepted));
     NetworkApplication.findByIdAndUpdate.mockReturnValue(query({ ...accepted, converted: { user: 'user-new' } }));
@@ -287,7 +293,12 @@ describe('creating the network profile', () => {
     expect(user.role).toBeUndefined();
 
     expect(Trainer.create.mock.calls[0][0]).toMatchObject({ user: 'user-new', applicationStatus: 'under_review', isVerified: false, hourlyRate: 40 });
-    expect(Consultant.create.mock.calls[0][0]).toMatchObject({ user: 'user-new', verificationStatus: 'under_review', isPublic: false, industries: ['food'] });
+    expect(Consultant.create.mock.calls[0][0]).toMatchObject({ user: 'user-new', verificationStatus: 'under_review', isPublic: false });
+    // Profiles store readable names, not the form's codes.
+    expect(Consultant.create.mock.calls[0][0].industries).toEqual(['Food industry']);
+    expect(Consultant.create.mock.calls[0][0].expertise).toEqual([accepted.specialization, 'Quality and ISO standards']);
+    expect(Trainer.create.mock.calls[0][0].specializations).toEqual(['Quality and ISO standards']);
+    expect(ConsultationService.find).toHaveBeenCalledWith({ slug: { $in: ['quality-iso'] } });
 
     const mail = sendEmail.mock.calls[0][0];
     expect(mail.html).toContain('https://consulting.example/reset-password/setup-token');

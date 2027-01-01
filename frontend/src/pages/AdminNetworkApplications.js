@@ -49,6 +49,12 @@ const STATUS_LABELS = {
 };
 const STATUS_COLORS = { new: 'info', under_review: 'warning', interview: 'secondary', accepted: 'success', rejected: 'default' };
 const TYPE_LABELS = { trainer: 'Trainer', consultant: 'Consultant', both: 'Trainer and consultant' };
+// Where the accreditation continues after the profile is created.
+export const ACCREDIT_NEXT = {
+  trainer: 'Continue the accreditation from the Trainers page.',
+  consultant: 'Continue the accreditation from the Consultants page.',
+  both: 'Continue the accreditation from the Trainers page (trainer profile) and the Consultants page (consultant profile).'
+};
 const DELIVERY_LABELS = { remote: 'Remote', onsite: 'On site', both: 'Remote and on site' };
 const DECLARATION_LABELS = {
   accurate: 'Information is accurate and complete',
@@ -241,7 +247,7 @@ function ApplicationDialog({ id, onClose, onChanged }) {
             <Box>
               <Typography variant="h6" gutterBottom>Review</Typography>
               {converted ? (
-                <Alert severity="info">Profile created on {formatDate(a.converted.at)}. Continue the accreditation from the Trainers page.</Alert>
+                <Alert severity="info">Profile created on {formatDate(a.converted.at)}. {ACCREDIT_NEXT[a.applicationType]}</Alert>
               ) : (
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'flex-start' }}>
                   <TextField select size="small" label="Move to" value={nextStatus} onChange={e => setNextStatus(e.target.value)} sx={{ minWidth: 180 }}>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-import AdminNetworkApplications, { NEXT_STATUSES } from '../pages/AdminNetworkApplications';
+import AdminNetworkApplications, { ACCREDIT_NEXT, NEXT_STATUSES } from '../pages/AdminNetworkApplications';
 import adminService from '../services/adminService';
 
 jest.mock('../services/adminService', () => ({
@@ -91,5 +91,13 @@ describe('AdminNetworkApplications', () => {
   it('offers only the next review steps', () => {
     expect(NEXT_STATUSES.new).toEqual(['under_review', 'rejected']);
     expect(NEXT_STATUSES.accepted).toEqual(['rejected']);
+  });
+});
+
+describe('after the profile is created', () => {
+  it('points to the page where each profile is accredited', () => {
+    expect(ACCREDIT_NEXT.trainer).toMatch(/Trainers page/);
+    expect(ACCREDIT_NEXT.consultant).toMatch(/Consultants page/);
+    expect(ACCREDIT_NEXT.both).toMatch(/Trainers page.*Consultants page/);
   });
 });

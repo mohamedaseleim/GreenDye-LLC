@@ -321,12 +321,26 @@ exports.downloadApplicationFile = async (req, res, next) => {
 const proficiency = languages =>
   languages.map(item => ({ language: item.language, proficiency: item.level }));
 
-const trainerFrom = (application, user) => ({
+// Readable names for a profile: the service names (English) and the sector
+// names, instead of the codes the form stores.
+const profileLabels = async application => {
+  const slugs = application.services || [];
+  const found = slugs.length
+    ? await ConsultationService.find({ slug: { $in: slugs } }).select('slug name').lean()
+    : [];
+  const names = new Map(found.map(service => [service.slug, service.name?.en || service.slug]));
+  return {
+    services: slugs.map(slug => names.get(slug) || slug),
+    sectors: (application.sectors || []).map(sector => rules.SECTOR_LABELS[sector] || sector)
+  };
+};
+
+const trainerFrom = (application, user, labels) => ({
   user,
   fullName: application.fullName,
   title: { en: application.professionalTitle },
   expertise: [application.specialization],
-  specializations: application.services,
+  specializations: labels.services,
   bio: { en: application.bio },
   qualifications: [{ degree: application.highestQualification, field: application.specialization }],
   experience: application.yearsOfExperience,
@@ -337,13 +351,13 @@ const trainerFrom = (application, user) => ({
   isVerified: false
 });
 
-const consultantFrom = (application, user) => ({
+const consultantFrom = (application, user, labels) => ({
   user,
   fullName: application.fullName,
   professionalTitle: { en: application.professionalTitle },
   bio: { en: application.bio },
-  expertise: [application.specialization, ...application.services],
-  industries: application.sectors,
+  expertise: [application.specialization, ...labels.services],
+  industries: labels.sectors,
   countries: application.coverageCountries,
   languages: proficiency(application.languages),
   yearsOfExperience: application.yearsOfExperience,
@@ -395,14 +409,15 @@ exports.convertApplication = async (req, res, next) => {
 
     const wantsTrainer = claimed.applicationType !== 'consultant';
     const wantsConsultant = claimed.applicationType !== 'trainer';
+    const labels = await profileLabels(claimed);
     let trainer = wantsTrainer ? await Trainer.findOne({ user: user._id }) : null;
     let consultant = wantsConsultant ? await Consultant.findOne({ user: user._id }) : null;
     if (wantsTrainer && !trainer) {
-      trainer = await Trainer.create(trainerFrom(claimed, user._id));
+      trainer = await Trainer.create(trainerFrom(claimed, user._id, labels));
       created.trainer = trainer;
     }
     if (wantsConsultant && !consultant) {
-      consultant = await Consultant.create(consultantFrom(claimed, user._id));
+      consultant = await Consultant.create(consultantFrom(claimed, user._id, labels));
       created.consultant = consultant;
     }
 
