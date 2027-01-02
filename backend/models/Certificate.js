@@ -176,4 +176,11 @@ CertificateSchema.index({ isValid: 1, isRevoked: 1 });
 CertificateSchema.index({ status: 1, issueDate: -1 });
 CertificateSchema.index({ credentialReference: 1 }, { name: 'credentialReference_unique_v1', unique: true, partialFilterExpression: { credentialReference: { $type: 'string' } } });
 
+// The query for certificates with these references. The index above only
+// covers string references, so MongoDB uses it only when the query says so
+// ($type: 'string'); without it every certificate is read.
+CertificateSchema.statics.referenceFilter = references => ({
+  credentialReference: { $in: references, $type: 'string' }
+});
+
 module.exports = mongoose.model('Certificate', CertificateSchema);

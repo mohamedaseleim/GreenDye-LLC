@@ -31,3 +31,13 @@ describe('model indexes', () => {
     expect(find('Trainer', { user: 1 })[0][1]).toMatchObject({ unique: true });
   });
 });
+
+describe('certificate reference query', () => {
+  it('states the string type, so MongoDB can use the partial unique index', () => {
+    const Certificate = mongoose.model('Certificate');
+    const [[, options]] = find('Certificate', { credentialReference: 1 });
+    expect(Certificate.referenceFilter(['GD-1', 'GD-2'])).toEqual({
+      credentialReference: { $in: ['GD-1', 'GD-2'], ...options.partialFilterExpression.credentialReference }
+    });
+  });
+});
