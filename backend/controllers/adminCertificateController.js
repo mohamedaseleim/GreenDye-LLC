@@ -60,6 +60,7 @@ exports.getAllCertificates = async (req, res, next) => {
     const page=Math.max(Number.parseInt(req.query.page,10)||1,1),limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||20,1),100),skip=(page-1)*limit;
     const query=req.query.status?{status:req.query.status}:{status:{$ne:'deleted'}};
     if(req.query.isRevoked!==undefined)query.isRevoked=req.query.isRevoked==='true';
+    if(req.query.isValid==='true'||req.query.isValid==='false')query.isValid=req.query.isValid==='true';
     if(req.query.certificateType)query.certificateType=req.query.certificateType;
     if(req.query.search){const pattern=new RegExp(escapeRegex(req.query.search.trim()),'i');query.$or=[{certificateId:pattern},{credentialReference:pattern},{credentialTitle:pattern},{recipientName:pattern}]}
     const [documents,total]=await Promise.all([Certificate.find(query).select('+nationalId +passportNumber').sort({issueDate:-1,_id:-1}).skip(skip).limit(limit),Certificate.countDocuments(query)]);

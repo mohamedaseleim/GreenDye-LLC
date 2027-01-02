@@ -215,6 +215,11 @@ const AdminAnnouncements = () => {
               </TableRow>
             </TableHead>
             <TableBody>
+              {!announcements.length && (
+                <TableRow>
+                  <TableCell colSpan={7} align="center">No announcements yet.</TableCell>
+                </TableRow>
+              )}
               {announcements.map((announcement) => (
                 <TableRow key={announcement._id}>
                   <TableCell>{announcement.title?.en || 'N/A'}</TableCell>

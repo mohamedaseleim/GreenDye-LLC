@@ -46,7 +46,21 @@ describe('User Management API Tests', () => {
 
       expect(response.body.success).toBe(true);
       response.body.data.forEach(user => {
-        expect(user.role).toBe('individual_client');
+        expect(user.role === 'individual_client' || (user.roles || []).includes('individual_client')).toBe(true);
+      });
+    });
+
+    it('should also find users who hold the role beside another main role', async () => {
+      await User.create({ name: 'Head Admin', email: `head-${Date.now()}@example.com`, password: 'Password123!', role: 'super_admin', roles: ['admin', 'super_admin'], isVerified: true });
+      const response = await request(app)
+        .get('/api/users?role=admin')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      const emails = response.body.data.map(user => user.email);
+      expect(emails.some(email => email.startsWith('head-'))).toBe(true);
+      response.body.data.forEach(user => {
+        expect(user.role === 'admin' || (user.roles || []).includes('admin')).toBe(true);
       });
     });
 
