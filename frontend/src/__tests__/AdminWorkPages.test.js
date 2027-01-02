@@ -42,6 +42,21 @@ describe('Consultation requests (admin)', () => {
     expect(container.textContent).not.toMatch(ARABIC);
   });
 
+  it('clears the error once a status change succeeds after a failure', async () => {
+    apiClient.get.mockReturnValue(answer([{ _id: 'r1', title: 'Soil survey', requestNumber: 'CR-2027-1', clientType: 'individual', status: 'submitted' }]));
+    apiClient.put.mockRejectedValueOnce({ response: { data: { message: 'Status change refused' } } })
+      .mockResolvedValueOnce({ data: { success: true } });
+    render(<AdminConsultationRequests />);
+    const status = await screen.findByRole('combobox', { name: 'Request status' });
+    fireEvent.mouseDown(status);
+    fireEvent.click(await screen.findByRole('option', { name: 'Under review' }));
+    expect(await screen.findByText('Status change refused')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Request status' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Assigned' }));
+    await waitFor(() => expect(screen.queryByText('Status change refused')).not.toBeInTheDocument());
+    expect(apiClient.put).toHaveBeenLastCalledWith(expect.stringContaining('/requests/r1/status'), { status: 'assigned' }, expect.anything());
+  });
+
   it('shows the Arabic heading and empty message in Arabic', async () => {
     await i18n.changeLanguage('ar');
     apiClient.get.mockReturnValue(answer([]));
@@ -86,5 +101,27 @@ describe('Consulting projects (admin)', () => {
     fireEvent.change(await screen.findByLabelText(/Task name/), { target: { value: 'Report' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
     await waitFor(() => expect(screen.getByText('Task title is required')).toBeInTheDocument());
+
+    // A successful retry removes the earlier error.
+    apiClient.post.mockResolvedValue({ data: { success: true } });
+    fireEvent.change(screen.getByLabelText(/Task name/), { target: { value: 'Report' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    await waitFor(() => expect(screen.queryByText('Task title is required')).not.toBeInTheDocument());
+  });
+
+  it('clears the error once a milestone is added after a failure', async () => {
+    apiClient.get.mockImplementation(url => (url.endsWith('/projects')
+      ? answer([{ _id: 'p1', title: 'Orchard audit', status: 'planning' }])
+      : answer({ milestones: [], tasks: [] })));
+    apiClient.post.mockRejectedValueOnce({ response: { data: { message: 'Milestone title is required' } } })
+      .mockResolvedValueOnce({ data: { success: true } });
+    render(<AdminProjects />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage' }));
+    fireEvent.change(await screen.findByLabelText(/Milestone name/), { target: { value: 'Survey' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add milestone' }));
+    expect(await screen.findByText('Milestone title is required')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Milestone name/), { target: { value: 'Survey' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add milestone' }));
+    await waitFor(() => expect(screen.queryByText('Milestone title is required')).not.toBeInTheDocument());
   });
 });

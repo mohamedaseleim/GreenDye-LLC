@@ -35,6 +35,7 @@ export default function AdminConsultationRequests() {
   const update = async (id, status) => {
     try {
       await apiClient.put(`${BASE_URL}/api/consulting/admin/requests/${id}/status`, { status }, config());
+      setError('');
       load();
     } catch (e) {
       setError(e.response?.data?.message || e.message);

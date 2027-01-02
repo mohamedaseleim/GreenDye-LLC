@@ -36,6 +36,7 @@ export default function AdminProjects() {
     e.preventDefault();
     try {
       await apiClient.post(`${BASE}/api/consulting-operations/projects/${selected}/milestones`, milestone, cfg());
+      setError('');
       setMilestone({ title: '', dueDate: '' });
       open(selected);
     } catch (err) {
@@ -46,6 +47,7 @@ export default function AdminProjects() {
     e.preventDefault();
     try {
       await apiClient.post(`${BASE}/api/consulting-operations/projects/${selected}/tasks`, task, cfg());
+      setError('');
       setTask({ title: '', dueDate: '', priority: 'medium' });
       open(selected);
     } catch (err) {
