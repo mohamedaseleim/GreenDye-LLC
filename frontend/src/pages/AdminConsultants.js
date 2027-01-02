@@ -27,6 +27,7 @@ import {
   Typography
 } from '@mui/material';
 import adminService from '../services/adminService';
+import SanctionsScreeningCard from '../components/SanctionsScreeningCard';
 import { countryName } from '../utils/countries';
 
 const STATUSES = ['pending', 'under_review', 'verified', 'rejected', 'suspended', 'expired', 'revoked'];
@@ -169,6 +170,9 @@ const ConsultantDialog = ({ id, onClose, onChanged }) => {
                 </Grid>
               )}
             </Grid>
+
+            <Divider sx={{ my: 2 }} />
+            <SanctionsScreeningCard subjectType="consultant" subjectId={c._id} defaultNames={[{ name: c.fullName, role: 'person' }]} />
 
             <Divider sx={{ my: 2 }} />
             <Typography variant="h6" gutterBottom>Review</Typography>

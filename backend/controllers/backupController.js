@@ -310,6 +310,22 @@ const importData = asyncHandler(async (req, res) => {
         const dataPath = path.join(extractPath, `${modelName}.json`);
         const data = JSON.parse(await fs.readFile(dataPath, 'utf-8'));
 
+        // Append-only records (sanctions screenings) are never deleted or
+        // overwritten: a restore adds the ones that are missing.
+        if (Model.appendOnly) {
+          const ids = data.map(record => record._id).filter(Boolean);
+          const present = new Set((await Model.find({ _id: { $in: ids } }).select('_id').lean()).map(doc => String(doc._id)));
+          const missing = data.filter(record => record._id && !present.has(String(record._id)));
+          if (missing.length) await Model.insertMany(missing, { ordered: false });
+          importResults[modelName] = {
+            success: true,
+            count: data.length,
+            inserted: missing.length,
+            skipped: data.length - missing.length
+          };
+          continue;
+        }
+
         if (mode === 'replace') {
           // Delete all existing records
           await Model.deleteMany({});

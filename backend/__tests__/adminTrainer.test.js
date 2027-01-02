@@ -4,11 +4,21 @@ const { app } = require('../server');
 const User = require('../models/User');
 const Trainer = require('../models/Trainer');
 const TrainerPayout = require('../models/TrainerPayout');
+const SanctionsScreening = require('../models/SanctionsScreening');
 
 describe('Admin Trainer Management API Tests', () => {
   let adminToken;
   let testTrainer;
   let testUser;
+
+  // Approval needs a recent sanctions screening of the trainer.
+  const screen = () => SanctionsScreening.create({
+    subjectType: 'trainer',
+    subjectModel: 'Trainer',
+    subject: testTrainer._id,
+    names: [{ name: testTrainer.fullName }],
+    result: 'no_match'
+  });
 
   // Fixtures are recreated for each test: __tests__/setup.js clears all
   // collections after every test.
@@ -111,7 +121,20 @@ describe('Admin Trainer Management API Tests', () => {
   });
 
   describe('PUT /api/admin/trainers/:id/approve', () => {
+    it('refuses approval without a sanctions screening', async () => {
+      const response = await request(app)
+        .put(`/api/admin/trainers/${testTrainer._id}/approve`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ notes: 'Approved for good qualifications' })
+        .expect(409);
+
+      expect(response.body.code).toBe('SCREENING_REQUIRED');
+      const unchanged = await Trainer.findById(testTrainer._id);
+      expect(unchanged.applicationStatus).toBe('pending');
+    });
+
     it('should approve a pending trainer application', async () => {
+      await screen();
       const response = await request(app)
         .put(`/api/admin/trainers/${testTrainer._id}/approve`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -166,7 +189,18 @@ describe('Admin Trainer Management API Tests', () => {
   });
 
   describe('PUT /api/admin/trainers/:id/verification', () => {
+    it('refuses verification without a sanctions screening', async () => {
+      const response = await request(app)
+        .put(`/api/admin/trainers/${testTrainer._id}/verification`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ isVerified: true })
+        .expect(409);
+
+      expect(response.body.code).toBe('SCREENING_REQUIRED');
+    });
+
     it('should update verification status', async () => {
+      await screen();
       const response = await request(app)
         .put(`/api/admin/trainers/${testTrainer._id}/verification`)
         .set('Authorization', `Bearer ${adminToken}`)
