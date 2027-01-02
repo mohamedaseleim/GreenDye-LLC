@@ -11,7 +11,33 @@ const { audit } = require('../utils/audit');
 const editable=['user','fullName','professionalTitle','bio','experience','specializations','qualifications','certifications','accreditations','languages','country','city','profileImage','socialLinks','availability','isActive','commissionRate'];
 // The company's share of a trainer's gross earnings, in percent (0-100).
 const invalidCommission=value=>value!==undefined&&(value===null||value===''||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>100);
-exports.getAllTrainers=async(req,res,next)=>{try{const q=req.query.applicationStatus?{applicationStatus:req.query.applicationStatus}:{};const data=await Trainer.find(q).populate('user','name email role').sort({createdAt:-1});res.json({success:true,data});}catch(e){next(e)}};
+// All trainers, a page at a time, with the filters of the admin page: search
+// (name, trainer ID, account name or email), active, verified, application.
+const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const APPLICATION_STATUSES = ['pending', 'approved', 'rejected', 'under_review', 'suspended', 'expired', 'revoked'];
+exports.getAllTrainers = async (req, res, next) => {
+  try {
+    const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 100);
+    const query = {};
+    if (APPLICATION_STATUSES.includes(req.query.applicationStatus)) query.applicationStatus = req.query.applicationStatus;
+    if (req.query.status === 'active') query.isActive = true;
+    if (req.query.status === 'inactive') query.isActive = false;
+    if (req.query.verified === 'true') query.isVerified = true;
+    if (req.query.verified === 'false') query.isVerified = false;
+    const search = String(req.query.search || '').trim().slice(0, 100);
+    if (search) {
+      const pattern = new RegExp(escapeRegex(search), 'i');
+      const users = await User.find({ $or: [{ name: pattern }, { email: pattern }] }).select('_id').lean();
+      query.$or = [{ fullName: pattern }, { trainerId: pattern }, { user: { $in: users.map(user => user._id) } }];
+    }
+    const [data, total] = await Promise.all([
+      Trainer.find(query).populate('user', 'name email role').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+      Trainer.countDocuments(query)
+    ]);
+    res.json({ success: true, count: data.length, total, page, pages: Math.ceil(total / limit), data });
+  } catch (e) { next(e); }
+};
 exports.getTrainerById=async(req,res,next)=>{try{const data=await Trainer.findById(req.params.id).populate('user','name email role');if(!data)return res.status(404).json({success:false,message:'Trainer not found'});res.json({success:true,data});}catch(e){next(e)}};
 exports.createTrainer=async(req,res,next)=>{try{if(invalidCommission(req.body.commissionRate))return res.status(400).json({success:false,message:'commissionRate must be a number from 0 to 100'});const data=await Trainer.create({...pick(req.body,editable),applicationStatus:'pending',isVerified:false});res.status(201).json({success:true,data});}catch(e){next(e)}};
 exports.updateTrainer=async(req,res,next)=>{try{if(invalidCommission(req.body.commissionRate))return res.status(400).json({success:false,message:'commissionRate must be a number from 0 to 100'});const before=await Trainer.findById(req.params.id).select('commissionRate');if(!before)return res.status(404).json({success:false,message:'Trainer not found'});const data=await Trainer.findByIdAndUpdate(req.params.id,pick(req.body,editable),{returnDocument:'after',runValidators:true});if(!data)return res.status(404).json({success:false,message:'Trainer not found'});if(req.body.commissionRate!==undefined&&Number(before.commissionRate)!==Number(data.commissionRate))await audit(req,'update_commission_rate','Trainer',data._id,{commissionRate:before.commissionRate},{commissionRate:data.commissionRate});res.json({success:true,data});}catch(e){next(e)}};

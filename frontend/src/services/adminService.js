@@ -115,6 +115,7 @@ const adminService = {
   publishPage: id => request('put', `${ADMIN_URL}/cms/pages/${id}/publish`, {}),
   getAllMedia: (params = {}) => request('get', `${ADMIN_URL}/cms/media`, undefined, { params }),
   uploadMedia: formData => request('post', `${ADMIN_URL}/cms/media/upload`, formData),
+  downloadMedia: id => request('get', `${ADMIN_URL}/cms/media/${id}/download`, undefined, { responseType: 'blob' }),
   updateMedia: (id, data) => request('put', `${ADMIN_URL}/cms/media/${id}`, data),
   deleteMedia: id => request('delete', `${ADMIN_URL}/cms/media/${id}`),
   getAllAnnouncements: (params = {}) => request('get', `${ADMIN_URL}/cms/announcements`, undefined, { params }),

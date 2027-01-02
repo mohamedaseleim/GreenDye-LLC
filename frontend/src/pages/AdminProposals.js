@@ -1,7 +1,102 @@
 import { getAccessToken } from '../services/tokenStore';
-import React,{useEffect,useState} from 'react';
+import React, { useEffect, useState } from 'react';
 import apiClient from '../services/apiClient';
-import {Container,Typography,Paper,Stack,TextField,Button,Alert,MenuItem,Chip} from '@mui/material';
-const BASE=process.env.REACT_APP_API_URL||'http://localhost:5000';
-const cfg=()=>({headers:{Authorization:`Bearer ${getAccessToken()}`}});
-export default function AdminProposals(){const [items,setItems]=useState([]),[requests,setRequests]=useState([]),[error,setError]=useState(''),[form,setForm]=useState({consultationRequest:'',title:'',executiveSummary:'',methodology:'',subtotal:'',taxRate:'0',discount:'0',currency:'USD'});const load=()=>Promise.all([apiClient.get(`${BASE}/api/consulting-operations/proposals`,cfg()),apiClient.get(`${BASE}/api/consulting/admin/requests`,cfg())]).then(([a,b])=>{setItems(a.data.data||[]);setRequests(b.data.data||[])}).catch(e=>setError(e.response?.data?.message||e.message));useEffect(load,[]);const create=async e=>{e.preventDefault();const subtotal=Number(form.subtotal),discount=Number(form.discount||0);await apiClient.post(`${BASE}/api/consulting-operations/proposals`,{consultationRequest:form.consultationRequest,title:form.title,executiveSummary:form.executiveSummary,methodology:form.methodology,scope:[],deliverables:[],pricing:{subtotal,taxRate:Number(form.taxRate),discount,currency:form.currency},paymentTerms:[]},cfg());setForm({...form,title:'',executiveSummary:'',subtotal:''});load()};const send=id=>apiClient.post(`${BASE}/api/consulting-operations/proposals/${id}/send`,{},cfg()).then(load).catch(e=>setError(e.response?.data?.message||e.message));return <Container sx={{py:5}}><Typography variant="h3">إدارة العروض</Typography>{error&&<Alert severity="error" sx={{my:2}}>{error}</Alert>}<Paper component="form" onSubmit={create} sx={{p:3,my:3}}><Typography variant="h5">عرض جديد</Typography><Stack spacing={2} sx={{mt:2}}><TextField select label="طلب الاستشارة" required value={form.consultationRequest} onChange={e=>setForm({...form,consultationRequest:e.target.value})}>{requests.map(r=><MenuItem key={r._id} value={r._id}>{r.requestNumber} · {r.title}</MenuItem>)}</TextField><TextField label="عنوان العرض" required value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/><TextField label="الملخص التنفيذي" multiline rows={3} value={form.executiveSummary} onChange={e=>setForm({...form,executiveSummary:e.target.value})}/><TextField label="المنهجية" multiline rows={3} value={form.methodology} onChange={e=>setForm({...form,methodology:e.target.value})}/><Stack direction={{xs:'column',md:'row'}} spacing={2}><TextField label="القيمة قبل الضريبة" type="number" required value={form.subtotal} onChange={e=>setForm({...form,subtotal:e.target.value})}/><TextField label="نسبة الضريبة" type="number" value={form.taxRate} onChange={e=>setForm({...form,taxRate:e.target.value})}/><TextField label="الخصم" type="number" value={form.discount} onChange={e=>setForm({...form,discount:e.target.value})}/><TextField label="العملة" value={form.currency} onChange={e=>setForm({...form,currency:e.target.value})}/></Stack><Button type="submit" variant="contained">حفظ العرض</Button></Stack></Paper><Stack spacing={2}>{items.map(x=><Paper key={x._id} sx={{p:3}}><Typography variant="h6">{x.title}</Typography><Stack direction="row" spacing={1} alignItems="center"><Chip label={x.status}/><Typography>{x.pricing?.total} {x.pricing?.currency}</Typography>{x.status==='draft'&&<Button onClick={()=>send(x._id)}>مراجعة وإرسال</Button>}</Stack></Paper>)}</Stack></Container>}
+import { Container, Typography, Paper, Stack, TextField, Button, Alert, MenuItem, Chip } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+
+const BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const cfg = () => ({ headers: { Authorization: `Bearer ${getAccessToken()}` } });
+// The currencies the site prices and invoices in.
+export const CURRENCIES = ['USD', 'EUR', 'EGP', 'SAR', 'AED', 'GBP'];
+const EMPTY = { consultationRequest: '', title: '', executiveSummary: '', methodology: '', subtotal: '', taxRate: '0', discount: '0', currency: 'USD' };
+const message = e => e.response?.data?.message || e.message;
+
+export default function AdminProposals() {
+  const { t } = useTranslation();
+  const [items, setItems] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState(EMPTY);
+  const set = key => e => setForm({ ...form, [key]: e.target.value });
+
+  const load = () => Promise.all([
+    apiClient.get(`${BASE}/api/consulting-operations/proposals`, cfg()),
+    apiClient.get(`${BASE}/api/consulting/admin/requests`, cfg())
+  ]).then(([a, b]) => { setItems(a.data.data || []); setRequests(b.data.data || []); })
+    .catch(e => setError(message(e)))
+    .finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
+
+  const create = async e => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiClient.post(`${BASE}/api/consulting-operations/proposals`, {
+        consultationRequest: form.consultationRequest,
+        title: form.title,
+        executiveSummary: form.executiveSummary,
+        methodology: form.methodology,
+        scope: [],
+        deliverables: [],
+        pricing: { subtotal: Number(form.subtotal), taxRate: Number(form.taxRate || 0), discount: Number(form.discount || 0), currency: form.currency },
+        paymentTerms: []
+      }, cfg());
+      setError('');
+      setForm({ ...form, title: '', executiveSummary: '', methodology: '', subtotal: '' });
+      load();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const send = async id => {
+    try {
+      await apiClient.post(`${BASE}/api/consulting-operations/proposals/${id}/send`, {}, cfg());
+      setError('');
+      load();
+    } catch (err) {
+      setError(message(err));
+    }
+  };
+
+  return <Container sx={{ py: 5 }}>
+    <Typography variant="h3">{t('technicalFinancialProposals')}</Typography>
+    {error && <Alert severity="error" sx={{ my: 2 }}>{error}</Alert>}
+    <Paper component="form" onSubmit={create} sx={{ p: 3, my: 3 }}>
+      <Typography variant="h5">{t('newProposal')}</Typography>
+      {!loading && !requests.length && <Alert severity="info" sx={{ mt: 2 }}>{t('proposalNeedsRequest')}</Alert>}
+      <Stack spacing={2} sx={{ mt: 2 }}>
+        <TextField select label={t('proposalRequest')} required value={form.consultationRequest} onChange={set('consultationRequest')}>
+          {requests.map(r => <MenuItem key={r._id} value={r._id}>{r.requestNumber} · {r.title}</MenuItem>)}
+        </TextField>
+        <TextField label={t('proposalTitle')} required value={form.title} onChange={set('title')} />
+        <TextField label={t('proposalSummary')} multiline rows={3} value={form.executiveSummary} onChange={set('executiveSummary')} />
+        <TextField label={t('proposalMethodology')} multiline rows={3} value={form.methodology} onChange={set('methodology')} />
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+          <TextField label={t('proposalSubtotal')} type="number" required inputProps={{ min: 0, step: '0.01' }} value={form.subtotal} onChange={set('subtotal')} />
+          <TextField label={t('proposalTaxRate')} type="number" inputProps={{ min: 0, max: 100, step: '0.01' }} value={form.taxRate} onChange={set('taxRate')} />
+          <TextField label={t('proposalDiscount')} type="number" inputProps={{ min: 0, step: '0.01' }} value={form.discount} onChange={set('discount')} />
+          <TextField select label={t('proposalCurrency')} value={form.currency} onChange={set('currency')} sx={{ minWidth: 120 }}>
+            {CURRENCIES.map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+          </TextField>
+        </Stack>
+        <Button type="submit" variant="contained" disabled={saving || !requests.length}>{t('saveProposal')}</Button>
+      </Stack>
+    </Paper>
+    {loading && <Typography>{t('loading')}</Typography>}
+    {!loading && !items.length && <Alert severity="info">{t('noProposals')}</Alert>}
+    <Stack spacing={2}>
+      {items.map(x => <Paper key={x._id} sx={{ p: 3 }}>
+        <Typography variant="h6">{x.title}</Typography>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <Chip label={t(`proposalStatus_${x.status}`, { defaultValue: x.status })} />
+          <Typography>{x.pricing?.total} {x.pricing?.currency}</Typography>
+          {x.status === 'draft' && <Button onClick={() => send(x._id)}>{t('reviewAndSend')}</Button>}
+        </Stack>
+      </Paper>)}
+    </Stack>
+  </Container>;
+}

@@ -1,5 +1,6 @@
 const logger = require('../utils/logger');
 const Media = require('../models/Media');
+const mongoose = require('mongoose');
 const AuditTrail = require('../models/AuditTrail');
 const multer = require('multer');
 const path = require('path');
@@ -245,4 +246,30 @@ exports.uploadMedia = async (req, res, next) => {
 };
 
 // Export multer upload middleware
+// @route GET /api/admin/cms/media/:id/download
+// Lets an administrator open any file of the library (only page images are
+// public). The file is looked up from the record, never from the request.
+exports.downloadMedia = async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(String(req.params.id))) return res.status(404).json({ success: false, message: 'Media not found' });
+    const media = await Media.findById(req.params.id).lean();
+    if (!media) return res.status(404).json({ success: false, message: 'Media not found' });
+    // The stored path says where the file was written; the category can be
+    // edited later without moving the file.
+    const root = path.resolve(__dirname, '..', 'uploads');
+    const stored = String(media.path || '').replace(/^\/+uploads\/+/, '');
+    const file = path.resolve(root, stored || path.join(String(media.category || ''), path.basename(String(media.filename || ''))));
+    if (!file.startsWith(`${root}${path.sep}`)) return res.status(404).json({ success: false, message: 'Media not found' });
+    try {
+      await fs.access(file);
+    } catch (error) {
+      return res.status(404).json({ success: false, message: 'The file of this media item is missing on the server' });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.download(file, media.originalName || media.filename);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 exports.upload = upload;

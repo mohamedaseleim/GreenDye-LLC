@@ -21,7 +21,7 @@ const {
   getAuditTrail,
   getResourceAuditTrail
 } = require('../controllers/adminCMSController');
-const { uploadMedia, upload } = require('../controllers/adminMediaController');
+const { uploadMedia, upload, downloadMedia } = require('../controllers/adminMediaController');
 
 // Protect all routes and authorize only admin
 router.use(protect);
@@ -52,6 +52,8 @@ router.route('/media')
   .get(getAllMedia);
 
 router.post('/media/upload', upload.array('files', 10), uploadMedia);
+
+router.get('/media/:id/download', downloadMedia);
 
 router.route('/media/:id')
   .get(getMedia)

@@ -52,6 +52,12 @@ import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
 import { countryName, countryOptions } from '../utils/countries';
 
+// The email templates, notification, localization and API key tabs save
+// settings that nothing on the server reads yet (emails use built-in texts,
+// and no route checks an API key). They stay hidden until they do, so saving
+// them is not taken for a change.
+export const SHOW_INACTIVE_SETTINGS = false;
+
 const AdminSettings = () => {
   // "?tab=compliance" (from the review reminder) opens the Compliance tab.
   const [activeTab, setActiveTab] = useState(() => (
@@ -311,12 +317,12 @@ const AdminSettings = () => {
 
       <Paper sx={{ width: '100%' }}>
         <Tabs value={activeTab} onChange={handleTabChange} variant="scrollable" scrollButtons="auto">
-          <Tab icon={<SettingsIcon />} label="General" iconPosition="start" />
-          <Tab icon={<EmailIcon />} label="Email Templates" iconPosition="start" />
-          <Tab icon={<NotificationsIcon />} label="Notifications" iconPosition="start" />
-          <Tab icon={<LanguageIcon />} label="Localization" iconPosition="start" />
-          <Tab icon={<ApiKeyIcon />} label="API Keys" iconPosition="start" />
-          <Tab icon={<PublicIcon />} label="Compliance" iconPosition="start" />
+          <Tab value={0} icon={<SettingsIcon />} label="General" iconPosition="start" />
+          {SHOW_INACTIVE_SETTINGS && <Tab value={1} icon={<EmailIcon />} label="Email Templates" iconPosition="start" />}
+          {SHOW_INACTIVE_SETTINGS && <Tab value={2} icon={<NotificationsIcon />} label="Notifications" iconPosition="start" />}
+          {SHOW_INACTIVE_SETTINGS && <Tab value={3} icon={<LanguageIcon />} label="Localization" iconPosition="start" />}
+          {SHOW_INACTIVE_SETTINGS && <Tab value={4} icon={<ApiKeyIcon />} label="API Keys" iconPosition="start" />}
+          <Tab value={5} icon={<PublicIcon />} label="Compliance" iconPosition="start" />
         </Tabs>
 
         <Box sx={{ p: 3 }}>

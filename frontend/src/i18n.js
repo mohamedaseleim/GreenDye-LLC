@@ -1,30 +1,43 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-// Import translation files.  Keeping translations in separate JSON files
-// simplifies maintenance and allows automated completeness checks.  Each file
-// contains a flat JSON object of keys and their corresponding translations.
+// Translations live in one flat JSON file per language, which keeps them easy
+// to maintain and lets the quality gate check that every key exists in all
+// three. English is bundled (it is also the fallback); Arabic and French are
+// loaded only when chosen, so visitors do not download the languages they do
+// not read.
 import enTranslation from './locales/en/translation.json';
-import arTranslation from './locales/ar/translation.json';
-import frTranslation from './locales/fr/translation.json';
 
-// Prepare i18n resources.  Each language code maps to a `translation`
-// namespace expected by react-i18next.
-const resources = {
-  en: { translation: enTranslation },
-  ar: { translation: arTranslation },
-  fr: { translation: frTranslation }
+const LOADERS = {
+  ar: () => import('./locales/ar/translation.json'),
+  fr: () => import('./locales/fr/translation.json')
 };
 
-// Initialise i18n.  The selected language is pulled from localStorage to
-// persist user preference.  Fallback language is English.  We disable
-// escaping because React already escapes output.
-i18n
+// A minimal i18next backend that loads a language file on demand.
+export const lazyTranslations = {
+  type: 'backend',
+  init() {},
+  read(language, namespace, callback) {
+    const load = LOADERS[language];
+    if (!load || namespace !== 'translation') return callback(null, {});
+    return load().then(module => callback(null, module.default || module), error => callback(error, null));
+  }
+};
+
+const stored = (() => {
+  try { return window.localStorage.getItem('language'); } catch { return null; }
+})();
+
+// Resolves once the starting language is loaded; index.js waits for it, so
+// the first screen never shows in the wrong language.
+export const i18nReady = i18n
+  .use(lazyTranslations)
   .use(initReactI18next)
   .init({
-    resources,
-    lng: ['en','ar','fr'].includes(localStorage.getItem('language')) ? localStorage.getItem('language') : (process.env.REACT_APP_DEFAULT_LANGUAGE || 'en'),
-    supportedLngs: ['en','ar','fr'],
+    resources: { en: { translation: enTranslation } },
+    partialBundledLanguages: true,
+    lng: ['en', 'ar', 'fr'].includes(stored) ? stored : (process.env.REACT_APP_DEFAULT_LANGUAGE || 'en'),
+    supportedLngs: ['en', 'ar', 'fr'],
     nonExplicitSupportedLngs: true,
     load: 'languageOnly',
     returnNull: false,
@@ -35,7 +48,10 @@ i18n
     fallbackLng: 'en',
     interpolation: {
       escapeValue: false
-    }
+    },
+    // A language switched to later is a few kilobytes away: show the
+    // current text until it arrives instead of suspending the page.
+    react: { useSuspense: false }
   });
 
 export default i18n;

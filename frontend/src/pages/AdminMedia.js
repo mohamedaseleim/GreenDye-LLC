@@ -24,6 +24,7 @@ import {
 } from '@mui/material';
 import {
   Delete as DeleteIcon,
+  Download as DownloadIcon,
   Edit as EditIcon,
   CloudUpload as UploadIcon,
   Image as ImageIcon,
@@ -169,6 +170,25 @@ const AdminMedia = () => {
     }
   };
 
+  // Opens the file through the admin download, since only page images are
+  // public.
+  const handleDownloadMedia = async (item) => {
+    try {
+      const blob = await adminService.downloadMedia(item._id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = item.originalName || item.filename || 'file';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error('The file could not be downloaded');
+      reportError('frontend.error', error);
+    }
+  };
+
   const handleDeleteMedia = async (id) => {
     if (!window.confirm('Are you sure you want to delete this media?')) {
       return;
@@ -292,6 +312,14 @@ const AdminMedia = () => {
                   )}
                 </CardContent>
                 <CardActions>
+                  <IconButton
+                    size="small"
+                    onClick={() => handleDownloadMedia(item)}
+                    title="Download"
+                    aria-label={`Download ${item.originalName || item.filename}`}
+                  >
+                    <DownloadIcon />
+                  </IconButton>
                   <IconButton
                     size="small"
                     onClick={() => handleEditMedia(item)}

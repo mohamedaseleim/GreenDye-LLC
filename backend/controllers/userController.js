@@ -80,8 +80,9 @@ exports.getUsers = async (req, res, next) => {
     // Validate and sanitize role
     const validRoles = USER_ROLES;
 
+    // A user can hold several roles: match the main role or any other one.
     if (role && validRoles.includes(role)) {
-      query.role = role;
+      query.$and = [{ $or: [{ role }, { roles: role }] }];
     }
     
     // Validate and sanitize status

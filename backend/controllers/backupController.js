@@ -1,41 +1,12 @@
 const logger = require('../utils/logger');
 const SanctionsScreening = require('../models/SanctionsScreening');
 const asyncHandler = require('express-async-handler');
-const { spawn } = require('child_process');
 const fs = require('fs').promises;
 const path = require('path');
 const archiver = require('archiver');
 const { safeExtractZip: extract } = require('../utils/safeExtractZip');
 const mongoose = require('mongoose');
-
-// Helper function to spawn a process and return a promise
-const spawnPromise = (command, args) => {
-  return new Promise((resolve, reject) => {
-    const process = spawn(command, args);
-    let stdout = '';
-    let stderr = '';
-
-    process.stdout.on('data', (data) => {
-      stdout += data.toString();
-    });
-
-    process.stderr.on('data', (data) => {
-      stderr += data.toString();
-    });
-
-    process.on('close', (code) => {
-      if (code === 0) {
-        resolve(stdout);
-      } else {
-        reject(new Error(`Process exited with code ${code}: ${stderr}`));
-      }
-    });
-
-    process.on('error', (error) => {
-      reject(error);
-    });
-  });
-};
+const { createBackup, runMongoTool } = require('../utils/databaseBackup');
 
 // Get all model names for data export
 const getAllModelNames = () => {
@@ -46,47 +17,18 @@ const getAllModelNames = () => {
 // @route   POST /api/admin/backup/database
 // @access  Admin
 const createDatabaseBackup = asyncHandler(async (req, res) => {
-  const backupDir = path.join(__dirname, '../backups');
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupName = `backup-${timestamp}`;
-  const backupPath = path.join(backupDir, backupName);
-
   try {
-    // Ensure backup directory exists
-    await fs.mkdir(backupDir, { recursive: true });
-
-    // Get MongoDB connection URI
-    const mongoUri = process.env.MONGODB_URI;
-    
-    // Execute mongodump command with spawn for security
-    await spawnPromise('mongodump', [
-      `--uri=${mongoUri}`,
-      `--out=${backupPath}`
-    ]);
-
-    // Create a ZIP archive of the backup
-    const zipPath = `${backupPath}.zip`;
-    const output = require('fs').createWriteStream(zipPath);
-    const archive = archiver('zip', { zlib: { level: 9 } });
-
-    await new Promise((resolve, reject) => {
-      output.on('close', resolve);
-      archive.on('error', reject);
-      archive.pipe(output);
-      archive.directory(backupPath, false);
-      archive.finalize();
-    });
-
-    // Remove the uncompressed backup directory
-    await fs.rm(backupPath, { recursive: true, force: true });
-
+    // mongodump, checked against the live database, zipped with its SHA-256.
+    const backup = await createBackup({ prefix: 'backup-' });
     res.status(200).json({
       success: true,
       message: 'Database backup created successfully',
       data: {
-        filename: `${backupName}.zip`,
-        path: `/api/admin/backup/download/${backupName}.zip`,
-        size: (await fs.stat(zipPath)).size,
+        filename: backup.filename,
+        path: `/api/admin/backup/download/${backup.filename}`,
+        size: backup.size,
+        sha256: backup.sha256,
+        collections: backup.collections,
         timestamp: new Date()
       }
     });
@@ -235,19 +177,17 @@ const restoreDatabase = asyncHandler(async (req, res) => {
     // then the records missing from the database are added without --drop
     // (records already there are kept as they are).
     const screenings = `*.${SanctionsScreening.COLLECTION}`;
-    await spawnPromise('mongorestore', [
-      `--uri=${mongoUri}`,
+    await runMongoTool('mongorestore', [
       '--drop',
       `--nsExclude=${screenings}`,
       dbDir
-    ]);
+    ], mongoUri);
     let screeningsRestored = true;
     try {
-      await spawnPromise('mongorestore', [
-        `--uri=${mongoUri}`,
+      await runMongoTool('mongorestore', [
         `--nsInclude=${screenings}`,
         dbDir
-      ]);
+      ], mongoUri);
     } catch (screeningError) {
       // Existing records make mongorestore report duplicate keys; the
       // records themselves are kept either way.
