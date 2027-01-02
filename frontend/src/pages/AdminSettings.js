@@ -1,6 +1,7 @@
 import { reportError } from '../services/errorReporter';
 import ComplianceReviewBanner from '../components/ComplianceReviewBanner';
 import ComplianceRecords from '../components/ComplianceRecords';
+import ScreeningRuns from '../components/ScreeningRuns';
 import React, { useState, useEffect } from 'react';
 import {
   Box,
@@ -832,6 +833,7 @@ const AdminSettings = () => {
                 </Button>
               </Box>
               <ComplianceRecords refreshKey={complianceReviewedAt} />
+              <ScreeningRuns />
             </Box>
           )}
         </Box>

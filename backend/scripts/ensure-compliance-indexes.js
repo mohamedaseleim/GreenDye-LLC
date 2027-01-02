@@ -8,13 +8,14 @@ const mongoose = require('mongoose');
 const SanctionsScreening = require('../models/SanctionsScreening');
 const ComplianceRefusal = require('../models/ComplianceRefusal');
 const ComplianceReview = require('../models/ComplianceReview');
+const ScreeningRun = require('../models/ScreeningRun');
 
 const describe = index =>
   `${JSON.stringify(index.key)}${index.expireAfterSeconds ? ` expires after ${index.expireAfterSeconds}s` : ''}`;
 
 (async () => {
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
-  for (const Model of [SanctionsScreening, ComplianceRefusal, ComplianceReview]) {
+  for (const Model of [SanctionsScreening, ComplianceRefusal, ComplianceReview, ScreeningRun]) {
     await Model.createIndexes();
     const indexes = await Model.collection.indexes();
     console.log(`${Model.modelName}: ${indexes.map(describe).join(', ')}`);
@@ -23,7 +24,11 @@ const describe = index =>
   if (!ttl || ttl.expireAfterSeconds !== ComplianceRefusal.TEN_YEARS_SECONDS) {
     throw new Error('The ten-year expiry index of ComplianceRefusal is missing or different');
   }
-  console.log('OK: refusal counts expire after ten years');
+  const runTtl = (await ScreeningRun.collection.indexes()).find(index => index.key.finishedAt === 1);
+  if (!runTtl || runTtl.expireAfterSeconds !== ScreeningRun.TEN_YEARS_SECONDS) {
+    throw new Error('The ten-year expiry index of ScreeningRun is missing or different');
+  }
+  console.log('OK: refusal counts and screening runs expire after ten years');
   await mongoose.disconnect();
 })().catch(async error => {
   console.error('FAILED:', error.message);

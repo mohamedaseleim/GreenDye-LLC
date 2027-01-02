@@ -7,6 +7,8 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 
 const SanctionsScreening = require('../models/SanctionsScreening');
+const ScreeningRun = require('../models/ScreeningRun');
+const { runAutomaticScreening } = require('../jobs/cslScreening');
 const Trainer = require('../models/Trainer');
 const Consultant = require('../models/Consultant');
 const User = require('../models/User');
@@ -166,6 +168,75 @@ exports.downloadEvidence = async (req, res, next) => {
     res.type(record.evidence.mimeType);
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(safeFileName(record.evidence.originalName))}`);
     return res.sendFile(target);
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// @route GET /api/admin/screenings/runs?limit=10
+// The latest runs of the daily automatic check.
+exports.listRuns = async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+    const data = await ScreeningRun.find({})
+      .sort({ startedAt: -1, _id: -1 })
+      .limit(limit)
+      .populate('startedBy', 'name')
+      .lean();
+    return res.json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const RECENT_RUN_MS = 10 * 60 * 1000;
+
+// @route POST /api/admin/screenings/runs
+// Starts the automatic check now. It runs in the background; the list of
+// runs shows when it has finished.
+exports.startRun = async (req, res, next) => {
+  try {
+    const recent = await ScreeningRun.findOne({ startedAt: { $gte: new Date(Date.now() - RECENT_RUN_MS) } }).lean();
+    if (recent) {
+      return res.status(409).json({ success: false, message: 'A check was started less than 10 minutes ago. Wait for it to finish.' });
+    }
+    runAutomaticScreening({ trigger: 'manual', startedBy: req.user._id })
+      .catch(error => logger.error('csl_screening.failed', { message: error.message }));
+    await audit(req, 'sanctions_screening.run_started', 'ScreeningRun', null, null, null);
+    return res.status(202).json({ success: true, message: 'The check has started. It usually takes a minute or two.' });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// @route GET /api/admin/screenings/pending-review
+// People whose latest screening is a possible match from the automatic
+// check: they need an administrator's answer.
+exports.pendingReview = async (req, res, next) => {
+  try {
+    const rows = await SanctionsScreening.aggregate([
+      { $sort: { screenedAt: -1, _id: -1 } },
+      {
+        $group: {
+          _id: { subjectType: '$subjectType', subject: '$subject' },
+          result: { $first: '$result' },
+          screenedAt: { $first: '$screenedAt' },
+          names: { $first: '$names' },
+          matches: { $first: '$matches' }
+        }
+      },
+      { $match: { result: 'possible_match' } },
+      { $sort: { screenedAt: -1 } },
+      { $limit: 100 }
+    ]);
+    const data = rows.map(row => ({
+      subjectType: row._id.subjectType,
+      subject: row._id.subject,
+      name: row.names?.[0]?.name || '',
+      screenedAt: row.screenedAt,
+      matches: (row.matches || []).length
+    }));
+    return res.json({ success: true, data });
   } catch (error) {
     return next(error);
   }

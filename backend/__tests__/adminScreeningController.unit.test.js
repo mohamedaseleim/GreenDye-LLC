@@ -1,6 +1,7 @@
 jest.mock('../utils/audit', () => ({ audit: jest.fn() }));
 jest.mock('../utils/malwareScanner', () => ({ scanBuffer: jest.fn(async () => ({ clean: true })) }));
 jest.mock('../utils/logger', () => ({ warn: jest.fn(), info: jest.fn(), error: jest.fn() }));
+jest.mock('../jobs/cslScreening', () => ({ runAutomaticScreening: jest.fn(async () => ({ run: { status: 'ok' } })) }));
 
 const fs = require('fs');
 const os = require('os');
@@ -12,6 +13,8 @@ const { audit } = require('../utils/audit');
 const { scanBuffer } = require('../utils/malwareScanner');
 const logger = require('../utils/logger');
 const controller = require('../controllers/adminScreeningController');
+const ScreeningRun = require('../models/ScreeningRun');
+const { runAutomaticScreening } = require('../jobs/cslScreening');
 
 const subject = new mongoose.Types.ObjectId().toString();
 const adminId = new mongoose.Types.ObjectId();
@@ -192,5 +195,40 @@ describe('downloadEvidence', () => {
     recordWith(undefined);
     const res = await call(controller.downloadEvidence, { params: { id: new mongoose.Types.ObjectId().toString() } });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('automatic check', () => {
+  it('starts a run now, in the background', async () => {
+    jest.spyOn(ScreeningRun, 'findOne').mockReturnValue({ lean: async () => null });
+    const res = await call(controller.startRun);
+    expect(res.statusCode).toBe(202);
+    expect(runAutomaticScreening).toHaveBeenCalledWith({ trigger: 'manual', startedBy: adminId });
+    expect(audit).toHaveBeenCalledWith(expect.anything(), 'sanctions_screening.run_started', 'ScreeningRun', null, null, null);
+  });
+
+  it('refuses a second run within ten minutes', async () => {
+    jest.spyOn(ScreeningRun, 'findOne').mockReturnValue({ lean: async () => ({ _id: 'recent' }) });
+    const res = await call(controller.startRun);
+    expect(res.statusCode).toBe(409);
+    expect(runAutomaticScreening).not.toHaveBeenCalled();
+  });
+
+  it('lists the latest runs', async () => {
+    const lean = jest.fn().mockResolvedValue([{ _id: 'r1', status: 'ok' }]);
+    const limit = jest.fn(() => ({ populate: () => ({ lean }) }));
+    jest.spyOn(ScreeningRun, 'find').mockReturnValue({ sort: () => ({ limit }) });
+    const res = await call(controller.listRuns, { query: { limit: '5' } });
+    expect(limit).toHaveBeenCalledWith(5);
+    expect(res.body.data).toEqual([{ _id: 'r1', status: 'ok' }]);
+  });
+
+  it('lists the people whose latest screening is a possible match', async () => {
+    const aggregate = jest.spyOn(SanctionsScreening, 'aggregate').mockResolvedValue([
+      { _id: { subjectType: 'trainer', subject: 't1' }, result: 'possible_match', screenedAt: new Date('2027-01-03T03:00:00Z'), names: [{ name: 'Mohamed Ali' }], matches: [{}, {}] }
+    ]);
+    const res = await call(controller.pendingReview);
+    expect(aggregate.mock.calls[0][0]).toContainEqual({ $match: { result: 'possible_match' } });
+    expect(res.body.data).toEqual([{ subjectType: 'trainer', subject: 't1', name: 'Mohamed Ali', screenedAt: new Date('2027-01-03T03:00:00Z'), matches: 2 }]);
   });
 });
