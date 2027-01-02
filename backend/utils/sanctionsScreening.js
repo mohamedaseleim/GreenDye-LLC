@@ -100,8 +100,32 @@ const evaluate = (latest, now = new Date()) => {
   return { ok: true, code: 'SCREENING_CLEAR', latest, validUntil };
 };
 
-const screeningGate = async (subjectType, subject, now = new Date()) =>
-  evaluate(await latestScreening(subjectType, subject), now);
+const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// The latest screening of a person that searched this organization name.
+const latestEntityScreening = (subjectType, subject, entityName) =>
+  SanctionsScreening.findOne({
+    subjectType,
+    subject,
+    names: { $elemMatch: { role: 'entity', name: new RegExp(`^\\s*${escapeRegex(entityName.trim())}\\s*$`, 'i') } }
+  })
+    .sort({ screenedAt: -1, _id: -1 })
+    .lean();
+
+// The check approvals and signatures rely on. For a client acting for an
+// organization, the organization must have been screened too: a clear
+// screening for one organization does not cover another.
+const screeningGate = async (subjectType, subject, { entityName, now = new Date() } = {}) => {
+  const gate = evaluate(await latestScreening(subjectType, subject), now);
+  const organization = typeof entityName === 'string' ? entityName.trim() : '';
+  if (!gate.ok || !organization) return gate;
+  const entityGate = evaluate(await latestEntityScreening(subjectType, subject, organization), now);
+  if (entityGate.ok) return gate;
+  if (entityGate.code === 'SCREENING_REQUIRED') {
+    return { ...entityGate, message: `Record a sanctions screening of the organization "${organization}" first.` };
+  }
+  return entityGate;
+};
 
 const sendGate = (res, gate) =>
   res.status(409).json({ success: false, code: gate.code, message: gate.message });
@@ -111,6 +135,7 @@ module.exports = {
   MAX_NAMES,
   VALID_DAYS,
   evaluate,
+  latestEntityScreening,
   latestScreening,
   parseNames,
   parseScreeningPayload,

@@ -1,4 +1,5 @@
 const logger = require('../utils/logger');
+const SanctionsScreening = require('../models/SanctionsScreening');
 const asyncHandler = require('express-async-handler');
 const { spawn } = require('child_process');
 const fs = require('fs').promises;
@@ -119,7 +120,10 @@ const exportAllData = asyncHandler(async (req, res) => {
     // Export data from each model
     for (const modelName of modelNames) {
       const Model = mongoose.model(modelName);
-      const data = await Model.find({}).lean();
+      const query = Model.find({});
+      // Some models keep fields a restore needs out of normal reads.
+      if (Model.exportSelect) query.select(Model.exportSelect);
+      const data = await query.lean();
       exportData[modelName] = data;
       
       // Save individual collection as JSON
@@ -226,22 +230,43 @@ const restoreDatabase = asyncHandler(async (req, res) => {
     // Get MongoDB connection URI
     const mongoUri = process.env.MONGODB_URI;
 
-    // Execute mongorestore command with spawn for security
+    // Execute mongorestore command with spawn for security. Sanctions
+    // screenings are append-only: they are left out of the dropping restore,
+    // then the records missing from the database are added without --drop
+    // (records already there are kept as they are).
+    const screenings = `*.${SanctionsScreening.COLLECTION}`;
     await spawnPromise('mongorestore', [
       `--uri=${mongoUri}`,
       '--drop',
+      `--nsExclude=${screenings}`,
       dbDir
     ]);
+    let screeningsRestored = true;
+    try {
+      await spawnPromise('mongorestore', [
+        `--uri=${mongoUri}`,
+        `--nsInclude=${screenings}`,
+        dbDir
+      ]);
+    } catch (screeningError) {
+      // Existing records make mongorestore report duplicate keys; the
+      // records themselves are kept either way.
+      screeningsRestored = false;
+      logger.warn('backup.restore.screenings_partial', { message: screeningError.message });
+    }
 
     // Clean up extracted files
     await fs.rm(extractPath, { recursive: true, force: true });
 
     res.status(200).json({
       success: true,
-      message: 'Database restored successfully',
+      message: screeningsRestored
+        ? 'Database restored successfully'
+        : 'Database restored. Sanctions screening records already in the database were kept; check the server log if some records from the backup are missing.',
       data: {
         filename: sanitizedFilename,
-        timestamp: new Date()
+        timestamp: new Date(),
+        screeningsRestored
       }
     });
   } catch (error) {

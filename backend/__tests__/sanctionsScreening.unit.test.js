@@ -81,6 +81,38 @@ describe('evaluate', () => {
   });
 });
 
+describe('screeningGate for a client acting for an organization', () => {
+  const now = new Date('2027-01-31T12:00:00Z');
+  const chain = value => ({ sort: () => ({ lean: async () => value }) });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('needs a screening that searched the organization too', async () => {
+    const findOne = jest.spyOn(SanctionsScreening, 'findOne')
+      .mockReturnValueOnce(chain({ result: 'no_match', screenedAt: now }))
+      .mockReturnValueOnce(chain(null));
+    const gate = await rules.screeningGate('client', subject, { entityName: ' Acme (Agro) ', now });
+    expect(gate).toMatchObject({ ok: false, code: 'SCREENING_REQUIRED' });
+    expect(gate.message).toBe('Record a sanctions screening of the organization "Acme (Agro)" first.');
+    const entityFilter = findOne.mock.calls[1][0].names.$elemMatch;
+    expect(entityFilter.role).toBe('entity');
+    expect(entityFilter.name.test('acme (agro)')).toBe(true);
+    expect(entityFilter.name.test('Acme Agro')).toBe(false);
+  });
+
+  it('passes when the organization was screened recently', async () => {
+    jest.spyOn(SanctionsScreening, 'findOne')
+      .mockReturnValueOnce(chain({ result: 'no_match', screenedAt: now }))
+      .mockReturnValueOnce(chain({ result: 'cleared', screenedAt: now }));
+    expect(await rules.screeningGate('client', subject, { entityName: 'Acme', now })).toMatchObject({ ok: true });
+  });
+
+  it('skips the organization check for a person with no organization', async () => {
+    const findOne = jest.spyOn(SanctionsScreening, 'findOne').mockReturnValue(chain({ result: 'no_match', screenedAt: now }));
+    expect(await rules.screeningGate('client', subject, { now })).toMatchObject({ ok: true });
+    expect(findOne).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('SanctionsScreening records cannot be changed', () => {
   const record = () => new SanctionsScreening({
     subjectType: 'trainer',
@@ -113,7 +145,21 @@ describe('SanctionsScreening records cannot be changed', () => {
     await expect(doc.validate()).rejects.toThrow('Explain why the possible match was cleared');
   });
 
-  it('is marked append-only for the backup restore', () => {
+  it('is marked append-only for the backup restore, with a fixed collection name', () => {
     expect(SanctionsScreening.appendOnly).toBe(true);
+    expect(SanctionsScreening.exportSelect).toBe('+evidence.storageKey');
+    expect(SanctionsScreening.collection.collectionName).toBe(SanctionsScreening.COLLECTION);
+  });
+
+  it('keeps the evidence folder absolute even when configured as relative', () => {
+    const storage = require('../utils/screeningEvidenceStorage');
+    const before = process.env.SCREENING_EVIDENCE_DIR;
+    process.env.SCREENING_EVIDENCE_DIR = 'private_uploads/screenings';
+    try {
+      expect(require('path').isAbsolute(storage.storageDir())).toBe(true);
+    } finally {
+      if (before === undefined) delete process.env.SCREENING_EVIDENCE_DIR;
+      else process.env.SCREENING_EVIDENCE_DIR = before;
+    }
   });
 });

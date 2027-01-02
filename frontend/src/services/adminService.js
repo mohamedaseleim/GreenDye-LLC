@@ -163,7 +163,7 @@ const adminService = {
   approveConsultant: (id, note) => request('put', `${BASE_URL}/api/admin/consultants/${id}/approve`, { note }),
   rejectConsultant: (id, note) => request('put', `${BASE_URL}/api/admin/consultants/${id}/reject`, { note }),
   suspendConsultant: (id, note) => request('put', `${BASE_URL}/api/admin/consultants/${id}/suspend`, { note }),
-  getScreenings: (subjectType, subject) => request('get', `${BASE_URL}/api/admin/screenings`, undefined, { params: { subjectType, subject } }),
+  getScreenings: (subjectType, subject, page = 1) => request('get', `${BASE_URL}/api/admin/screenings`, undefined, { params: { subjectType, subject, page } }),
   createScreening: formData => request('post', `${BASE_URL}/api/admin/screenings`, formData),
   downloadScreeningEvidence: id => request('get', `${BASE_URL}/api/admin/screenings/${id}/evidence`, undefined, { responseType: 'blob' }),
   getApiKeys: () => request('get', `${BASE_URL}/api/settings/api-keys`),

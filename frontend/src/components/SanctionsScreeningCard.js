@@ -55,6 +55,7 @@ const blankForm = names => ({
 const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) => {
   const [records, setRecords] = useState(null);
   const [status, setStatus] = useState(null);
+  const [pagination, setPagination] = useState(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(() => blankForm(defaultNames));
@@ -68,11 +69,24 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
       const res = await adminService.getScreenings(subjectType, subjectId);
       setRecords(res.data || []);
       setStatus(res.status || null);
+      setPagination(res.pagination || null);
     } catch (err) {
       setError(errorText(err));
-      setRecords([]);
+      setRecords(current => current || []);
     }
   }, [subjectType, subjectId]);
+
+  // Older records, a page at a time.
+  const loadOlder = async () => {
+    setError('');
+    try {
+      const res = await adminService.getScreenings(subjectType, subjectId, (pagination?.page || 1) + 1);
+      setRecords(current => [...(current || []), ...(res.data || [])]);
+      setPagination(res.pagination || null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -116,16 +130,22 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
 
     setBusy(true);
     setError('');
+    let created;
     try {
-      await adminService.createScreening(body);
-      setOpen(false);
-      setSaved('Screening recorded.');
-      await load();
+      created = await adminService.createScreening(body);
     } catch (err) {
       setError(errorText(err));
-    } finally {
       setBusy(false);
+      return undefined;
     }
+    // Show the new result at once, so a failed refresh cannot leave an old
+    // clearance on screen.
+    if (created?.status) setStatus(created.status);
+    if (created?.data) setRecords(current => [created.data, ...(current || [])]);
+    setOpen(false);
+    setSaved('Screening recorded.');
+    setBusy(false);
+    await load();
     return undefined;
   };
 
@@ -277,6 +297,9 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
             </Typography>
           ))}
         </Box>
+      )}
+      {records && pagination && records.length < pagination.total && (
+        <Button size="small" onClick={loadOlder}>Show older records</Button>
       )}
       {records && records.length === 0 && (
         <Typography variant="body2" color="text.secondary">No screening recorded yet.</Typography>

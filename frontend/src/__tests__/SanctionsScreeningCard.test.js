@@ -36,6 +36,7 @@ describe('SanctionsScreeningCard', () => {
     expect(await screen.findByText('Not screened')).toBeInTheDocument();
     expect(screen.getByText('No screening recorded yet.')).toBeInTheDocument();
     expect(adminService.getScreenings).toHaveBeenCalledWith('trainer', 't1');
+    expect(screen.queryByRole('button', { name: 'Show older records' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Consolidated Screening List' })).toHaveAttribute('href', 'https://www.trade.gov/data-visualization/csl-search');
   });
 
@@ -87,6 +88,36 @@ describe('SanctionsScreeningCard', () => {
     });
     renderCard();
     expect(await screen.findByText(/report it to OFAC within 10 business days/)).toBeInTheDocument();
+  });
+});
+
+describe('SanctionsScreeningCard after saving', () => {
+  it('shows a confirmed match even if the refresh fails', async () => {
+    adminService.createScreening.mockResolvedValue({
+      success: true,
+      data: { _id: 's9', result: 'match', names: [{ name: 'Mohamed Ali' }], screenedAt: '2027-01-02T10:00:00Z' },
+      status: { code: 'SCREENING_MATCH', validDays: 30 }
+    });
+    renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record a screening' }));
+    fireEvent.click(screen.getByLabelText('Confirmed match'));
+    adminService.getScreenings.mockRejectedValue(new Error('Network Error'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save screening' }));
+
+    expect(await screen.findByText(/report it to OFAC within 10 business days/)).toBeInTheDocument();
+    expect(screen.getByText('Confirmed match: do not go ahead')).toBeInTheDocument();
+  });
+
+  it('loads older records a page at a time', async () => {
+    const item = (id, day) => ({ _id: id, result: 'no_match', names: [{ name: 'Mohamed Ali' }], screenedAt: `2026-12-${day}T10:00:00Z` });
+    adminService.getScreenings
+      .mockResolvedValueOnce({ success: true, data: [item('a', 20)], status: { code: 'SCREENING_EXPIRED', validDays: 30 }, pagination: { page: 1, limit: 1, total: 2, pages: 2 } })
+      .mockResolvedValueOnce({ success: true, data: [item('b', 10)], pagination: { page: 2, limit: 1, total: 2, pages: 2 } });
+    renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older records' }));
+    await waitFor(() => expect(adminService.getScreenings).toHaveBeenLastCalledWith('trainer', 't1', 2));
+    expect(await screen.findByText(/10 Dec 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show older records' })).not.toBeInTheDocument();
   });
 });
 

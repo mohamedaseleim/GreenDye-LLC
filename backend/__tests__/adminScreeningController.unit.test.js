@@ -139,16 +139,25 @@ describe('listScreenings', () => {
     ]);
     const populate = jest.fn(() => ({ lean }));
     const limit = jest.fn(() => ({ populate }));
-    const sort = jest.fn(() => ({ limit }));
+    const skip = jest.fn(() => ({ limit }));
+    const sort = jest.fn(() => ({ skip }));
     jest.spyOn(SanctionsScreening, 'find').mockReturnValue({ sort });
+    jest.spyOn(SanctionsScreening, 'countDocuments').mockResolvedValue(45);
+    jest.spyOn(SanctionsScreening, 'findOne').mockReturnValue({
+      sort: () => ({ lean: async () => ({ _id: 'b', result: 'no_match', screenedAt: new Date() }) })
+    });
 
-    const res = await call(controller.listScreenings, { query: { subjectType: 'trainer', subject } });
+    const res = await call(controller.listScreenings, { query: { subjectType: 'trainer', subject, page: '2' } });
 
     expect(SanctionsScreening.find).toHaveBeenCalledWith({ subjectType: 'trainer', subject });
     expect(sort).toHaveBeenCalledWith({ screenedAt: -1, _id: -1 });
+    expect(skip).toHaveBeenCalledWith(20);
+    expect(limit).toHaveBeenCalledWith(20);
     expect(res.body.data.map(item => item._id)).toEqual(['b', 'a']);
     expect(res.body.data[0].evidence).toEqual({ originalName: 'a.png', mimeType: 'image/png', size: 5 });
+    // The status always comes from the newest record, whatever the page.
     expect(res.body.status).toMatchObject({ ok: true, code: 'SCREENING_CLEAR' });
+    expect(res.body.pagination).toEqual({ page: 2, limit: 20, total: 45, pages: 3 });
   });
 
   it.each([

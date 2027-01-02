@@ -7,9 +7,11 @@ const path = require('path');
 const crypto = require('crypto');
 const { safeFileName } = require('./networkApplication');
 
-const storageDir = () =>
+// Always absolute: res.sendFile refuses a relative path.
+const storageDir = () => path.resolve(
   process.env.SCREENING_EVIDENCE_DIR
-  || path.join(__dirname, '../private_uploads/sanctions-screenings');
+  || path.join(__dirname, '../private_uploads/sanctions-screenings')
+);
 
 const filePath = storageKey => {
   if (!/^[a-f0-9]{24}-[a-f0-9-]{36}$/.test(String(storageKey || ''))) {

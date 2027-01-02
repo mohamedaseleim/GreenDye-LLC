@@ -54,18 +54,36 @@ const statusOf = latest => {
   return { ok: gate.ok, code: gate.code, validUntil: gate.validUntil || null, validDays: rules.VALID_DAYS };
 };
 
-// @route GET /api/admin/screenings?subjectType=trainer&subject=<id>
+const PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+
+// @route GET /api/admin/screenings?subjectType=trainer&subject=<id>&page=1&limit=20
+// Newest first, a page at a time: every record stays reachable for the ten
+// years they are kept.
 exports.listScreenings = async (req, res, next) => {
   try {
     const { subjectType, subject } = req.query;
     if (!SanctionsScreening.SUBJECT_TYPES.includes(subjectType)) return badRequest(res, 'subjectType must be trainer, consultant or client', 'subjectType');
     if (!mongoose.Types.ObjectId.isValid(String(subject || ''))) return badRequest(res, 'subject is not a valid id', 'subject');
-    const records = await SanctionsScreening.find({ subjectType, subject })
-      .sort({ screenedAt: -1, _id: -1 })
-      .limit(100)
-      .populate('screenedBy', 'name')
-      .lean();
-    return res.json({ success: true, data: records.map(publicRecord), status: statusOf(records[0]) });
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const filter = { subjectType, subject };
+    const [records, total, latest] = await Promise.all([
+      SanctionsScreening.find(filter)
+        .sort({ screenedAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('screenedBy', 'name')
+        .lean(),
+      SanctionsScreening.countDocuments(filter),
+      rules.latestScreening(subjectType, subject)
+    ]);
+    return res.json({
+      success: true,
+      data: records.map(publicRecord),
+      status: statusOf(latest),
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+    });
   } catch (error) {
     return next(error);
   }

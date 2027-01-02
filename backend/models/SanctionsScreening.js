@@ -47,7 +47,7 @@ const screeningSchema = new mongoose.Schema({
   evidence: evidenceSchema,
   screenedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   screenedAt: { type: Date, default: Date.now, required: true }
-}, { timestamps: { createdAt: true, updatedAt: false } });
+}, { timestamps: { createdAt: true, updatedAt: false }, collection: 'sanctionsscreenings' });
 
 screeningSchema.index({ subjectType: 1, subject: 1, screenedAt: -1 });
 
@@ -65,8 +65,10 @@ screeningSchema.pre(
 );
 screeningSchema.pre('deleteOne', { document: true, query: false }, unchangeable);
 
-// Tells the backup restore to add missing records only, never to replace them.
+// Tells the backup restore to add missing records only, never to replace
+// them, and the JSON export to keep the evidence link.
 screeningSchema.statics.appendOnly = true;
+screeningSchema.statics.exportSelect = '+evidence.storageKey';
 
 const SanctionsScreening = mongoose.model('SanctionsScreening', screeningSchema);
 
@@ -76,3 +78,4 @@ module.exports.SUBJECT_TYPES = SUBJECT_TYPES;
 module.exports.RESULTS = RESULTS;
 module.exports.NAME_ROLES = NAME_ROLES;
 module.exports.DEFAULT_SOURCE = DEFAULT_SOURCE;
+module.exports.COLLECTION = 'sanctionsscreenings';

@@ -92,6 +92,21 @@ describe('Admin sanctions screening API', () => {
       .expect(403);
   });
 
+  it('pages through the records, newest first', async () => {
+    await record({ screenedAt: new Date(Date.now() - 3 * DAY) });
+    await record({ screenedAt: new Date(Date.now() - 2 * DAY) });
+    await record({ screenedAt: new Date(Date.now() - DAY), result: 'cleared', clearedReason: 'Different country' });
+    const page = await request(app)
+      .get('/api/admin/screenings')
+      .query({ subjectType: 'trainer', subject: String(trainer._id), limit: 2, page: 2 })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(page.body.pagination).toEqual({ page: 2, limit: 2, total: 3, pages: 2 });
+    expect(page.body.data).toHaveLength(1);
+    expect(page.body.data[0].result).toBe('no_match');
+    expect(page.body.status.code).toBe('SCREENING_CLEAR');
+  });
+
   it('keeps records unchangeable in the database', async () => {
     const saved = await record();
     await expect(SanctionsScreening.updateOne({ _id: saved._id }, { $set: { result: 'match' } })).rejects.toThrow('cannot be changed');
