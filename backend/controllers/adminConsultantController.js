@@ -8,6 +8,7 @@ const QRCode = require('qrcode');
 const Consultant = require('../models/Consultant');
 const User = require('../models/User');
 const { audit } = require('../utils/audit');
+const { screeningGate, sendGate } = require('../utils/sanctionsScreening');
 
 const STATUSES = ['pending', 'under_review', 'verified', 'rejected', 'suspended', 'expired', 'revoked'];
 const CLIENT_ROLES = ['individual_client', 'organization_client'];
@@ -104,6 +105,10 @@ const changeStatus = async (req, res, action, buildUpdate) => {
   if (!current) return res.status(404).json({ success: false, message: 'Consultant not found' });
   if (!ACTIONS[action].includes(current.verificationStatus)) {
     return res.status(409).json({ success: false, message: `A ${current.verificationStatus} consultant cannot be ${action === 'approve' ? 'approved' : `${action}ed`}` });
+  }
+  if (action === 'approve') {
+    const gate = await screeningGate('consultant', current._id);
+    if (!gate.ok) return sendGate(res, gate);
   }
 
   const now = new Date();

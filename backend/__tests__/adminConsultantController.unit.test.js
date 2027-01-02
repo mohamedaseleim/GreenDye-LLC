@@ -7,12 +7,17 @@ jest.mock('../models/Consultant', () => ({
 jest.mock('../models/User', () => ({ updateOne: jest.fn(), findById: jest.fn() }));
 jest.mock('../utils/audit', () => ({ audit: jest.fn() }));
 jest.mock('qrcode', () => ({ toDataURL: jest.fn(async () => 'data:image/png;base64,QR') }));
+jest.mock('../utils/sanctionsScreening', () => ({
+  screeningGate: jest.fn(async () => ({ ok: true, code: 'SCREENING_CLEAR' })),
+  sendGate: jest.fn((res, gate) => res.status(409).json({ success: false, code: gate.code, message: gate.message }))
+}));
 
 const mongoose = require('mongoose');
 const Consultant = require('../models/Consultant');
 const User = require('../models/User');
 const { audit } = require('../utils/audit');
 const controller = require('../controllers/adminConsultantController');
+const { screeningGate } = require('../utils/sanctionsScreening');
 
 const id = new mongoose.Types.ObjectId().toString();
 const userId = new mongoose.Types.ObjectId();
@@ -45,6 +50,26 @@ beforeEach(() => {
 });
 
 describe('approve', () => {
+  it('refuses without a recent sanctions screening and changes nothing', async () => {
+    findReturns(stored('under_review'));
+    screeningGate.mockResolvedValueOnce({ ok: false, code: 'SCREENING_REQUIRED', message: 'Record a sanctions screening first.' });
+
+    const res = await call(controller.approveConsultant);
+
+    expect(screeningGate).toHaveBeenCalledWith('consultant', id);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toMatchObject({ success: false, code: 'SCREENING_REQUIRED' });
+    expect(Consultant.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(User.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('does not check screening for reject or suspend', async () => {
+    findReturns(stored('under_review'));
+    updateEchoes();
+    await call(controller.rejectConsultant, { body: { note: 'Not enough experience' } });
+    expect(screeningGate).not.toHaveBeenCalled();
+  });
+
   it('accredits for one year, publishes the page and gives the consultant role', async () => {
     findReturns(stored('under_review'));
     updateEchoes();

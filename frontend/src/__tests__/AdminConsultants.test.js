@@ -9,7 +9,8 @@ jest.mock('../services/adminService', () => ({
   getConsultant: jest.fn(),
   approveConsultant: jest.fn(),
   rejectConsultant: jest.fn(),
-  suspendConsultant: jest.fn()
+  suspendConsultant: jest.fn(),
+  getScreenings: jest.fn(async () => ({ success: true, data: [], status: { code: 'SCREENING_REQUIRED', validDays: 30 } }))
 }));
 
 const row = {

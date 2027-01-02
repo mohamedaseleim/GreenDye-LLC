@@ -50,6 +50,7 @@ import {
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
+import SanctionsScreeningCard from '../components/SanctionsScreeningCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -185,7 +186,7 @@ const AdminTrainers = () => {
       setReviewNotes('');
       fetchTrainers();
     } catch (error) {
-      toast.error('Failed to approve trainer');
+      toast.error(error.response?.data?.message || 'Failed to approve trainer');
       reportError('frontend.error', error);
     }
   };
@@ -322,7 +323,7 @@ const AdminTrainers = () => {
       setReviewNotes('');
       fetchTrainers();
     } catch (error) {
-      toast.error('Failed to update verification status');
+      toast.error(error.response?.data?.message || 'Failed to update verification status');
       reportError('frontend.error', error);
     }
   };
@@ -989,6 +990,12 @@ const AdminTrainers = () => {
                   </Grid>
                 )}
               </Grid>
+              <Divider sx={{ my: 2 }} />
+              <SanctionsScreeningCard
+                subjectType="trainer"
+                subjectId={selectedTrainer._id}
+                defaultNames={[{ name: selectedTrainer.fullName, role: 'person' }]}
+              />
               <Divider sx={{ my: 2 }} />
               <TextField
                 fullWidth
