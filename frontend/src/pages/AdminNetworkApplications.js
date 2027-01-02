@@ -28,6 +28,7 @@ import {
 } from '@mui/material';
 import adminService from '../services/adminService';
 import { countryName } from '../utils/countries';
+import { formatDateTime } from '../utils/dateFormat';
 
 const STATUSES = ['new', 'under_review', 'interview', 'accepted', 'rejected'];
 
@@ -64,7 +65,7 @@ const DECLARATION_LABELS = {
   privacy: 'Agrees to the privacy policy'
 };
 
-const formatDate = value => (value ? new Date(value).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const formatDate = value => (value ? formatDateTime(value) : '');
 const formatSize = bytes => `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`;
 const errorText = error => error?.response?.data?.message || error?.message || 'Something went wrong';
 

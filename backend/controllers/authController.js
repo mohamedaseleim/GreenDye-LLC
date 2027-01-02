@@ -4,8 +4,7 @@ const logger = require('../utils/logger');
 const { logFailedLogin } = require('../services/securityService');
 const { logActivity } = require('../services/securityService');
 const { getClientIP, getUserAgent } = require('../middleware/security');
-const { sendEmail, createEmailTemplate } = require('../services/emailService');
-const { escapeHtml } = require('../utils/html');
+const { sendTemplateEmail } = require('../services/templateEmail');
 
 // @desc    Register user
 // @route   POST /api/auth/register
@@ -65,11 +64,11 @@ exports.register = async (req, res, next) => {
     });
 
     const verificationUrl = `${process.env.FRONTEND_URL}/verify-email/${emailVerificationToken}`;
-    const mail = await sendEmail({
+    const mail = await sendTemplateEmail('emailVerification', {
       to: user.email,
-      subject: 'Verify your GreenDye for Training and Consultancy account',
-      html: createEmailTemplate(`<p>Hello ${escapeHtml(user.name)},</p><p>Please verify your email address to activate trusted account features.</p><p><a class="button" href="${verificationUrl}">Verify email</a></p>`, { title: 'Verify your email' }),
-      text: `Verify your email: ${verificationUrl}`
+      language: user.language,
+      values: { name: user.name },
+      link: verificationUrl
     });
     if (!mail.success) logger.error(`Verification email failed for ${user.email}: ${mail.error}`);
 
@@ -258,11 +257,11 @@ exports.forgotPassword = async (req, res, next) => {
     const resetToken = user.getResetPasswordToken();
     await user.save({ validateBeforeSave: false });
     const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
-    const result = await sendEmail({
+    const result = await sendTemplateEmail('passwordReset', {
       to: user.email,
-      subject: 'Reset your GreenDye for Training and Consultancy password',
-      html: createEmailTemplate(`<p>Hello ${escapeHtml(user.name)},</p><p>A password reset was requested for your account. This link expires in 10 minutes.</p><p><a class="button" href="${resetUrl}">Reset password</a></p><p>If you did not request this, ignore this email.</p>`, { title: 'Reset your password' }),
-      text: `Reset your password within 10 minutes: ${resetUrl}`
+      language: user.language,
+      values: { name: user.name, minutes: 10 },
+      link: resetUrl
     });
     if (!result.success) {
       user.resetPasswordToken = undefined;
@@ -345,7 +344,7 @@ exports.resendVerification = async (req, res, next) => {
     user.emailVerificationExpire=Date.now()+24*60*60*1000;
     await user.save({validateBeforeSave:false});
     const url=`${process.env.FRONTEND_URL}/verify-email/${token}`;
-    const result=await sendEmail({to:user.email,subject:'Verify your GreenDye for Training and Consultancy account',html:createEmailTemplate(`<p>Hello ${escapeHtml(user.name)},</p><p><a class="button" href="${url}">Verify email</a></p>`,{title:'Verify your email'}),text:`Verify your email: ${url}`});
+    const result=await sendTemplateEmail('emailVerification',{to:user.email,language:user.language,values:{name:user.name},link:url});
     if(!result.success){user.emailVerificationToken=undefined;user.emailVerificationExpire=undefined;await user.save({validateBeforeSave:false});const e=new Error('Verification email could not be sent');e.statusCode=503;throw e;}
     res.status(200).json(generic);
   } catch(error){next(error)}

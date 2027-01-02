@@ -30,7 +30,11 @@ const sendEmail = async (options) => {
     const transporter = createTransporter();
     
     const mailOptions = {
-      from: `${process.env.FROM_NAME || 'GreenDye for Training and Consultancy'} <${process.env.FROM_EMAIL || process.env.SMTP_USER}>`,
+      // A name from the settings is passed as an object, so a comma or a
+      // quote in it cannot break the address.
+      from: options.fromName
+        ? { name: String(options.fromName).slice(0, 100), address: process.env.FROM_EMAIL || process.env.SMTP_USER }
+        : `${process.env.FROM_NAME || 'GreenDye for Training and Consultancy'} <${process.env.FROM_EMAIL || process.env.SMTP_USER}>`,
       to: options.to,
       subject: options.subject,
       html: options.html,
@@ -114,12 +118,25 @@ const sendNewsletter = async (subscribers, newsletter) => {
  * @param {Object} options - Template options
  * @returns {string} - HTML email template
  */
+const FOOTERS = {
+  en: siteName => `This email was sent by ${siteName}.`,
+  ar: siteName => `أُرسلت هذه الرسالة من ${siteName}.`,
+  fr: siteName => `Cet e-mail a été envoyé par ${siteName}.`
+};
+const RIGHTS = { en: 'All rights reserved.', ar: 'جميع الحقوق محفوظة.', fr: 'Tous droits réservés.' };
+const escapeText = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// options.siteName (Settings > General) and options.language (en, ar, fr)
+// set the header, the footer and the text direction.
 const createEmailTemplate = (content, options = {}) => {
-  const { title = 'GreenDye for Training and Consultancy', preheader = '' } = options;
-  
+  const language = ['en', 'ar', 'fr'].includes(options.language) ? options.language : 'en';
+  const siteName = escapeText(options.siteName || 'GreenDye for Training and Consultancy');
+  const { title = siteName, preheader = '' } = options;
+  const dir = language === 'ar' ? 'rtl' : 'ltr';
+
   return `
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang="${language}" dir="${dir}">
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -183,14 +200,14 @@ const createEmailTemplate = (content, options = {}) => {
       <span class="preheader">${preheader}</span>
       <div class="container">
         <div class="header">
-          <h1>GreenDye for Training and Consultancy</h1>
+          <h1>${siteName}</h1>
         </div>
-        <div class="content">
+        <div class="content" dir="${dir}">
           ${content}
         </div>
-        <div class="footer">
-          <p>&copy; ${new Date().getFullYear()} GreenDye for Training and Consultancy. All rights reserved.</p>
-          <p>You are receiving this email because you are a member of GreenDye for Training and Consultancy.</p>
+        <div class="footer" dir="${dir}">
+          <p>&copy; ${new Date().getFullYear()} ${siteName}. ${RIGHTS[language]}</p>
+          <p>${FOOTERS[language](siteName)}</p>
         </div>
       </div>
     </body>

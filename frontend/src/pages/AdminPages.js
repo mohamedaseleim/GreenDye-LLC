@@ -48,6 +48,7 @@ import adminService from '../services/adminService';
 import HtmlCodeEditor from '../components/HtmlCodeEditor';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { formatDate } from '../utils/dateFormat';
 
 // Cleans only the languages whose HTML came out of the visual editor, so
 // content written in HTML mode (or never opened) is saved exactly as typed.
@@ -523,7 +524,7 @@ const AdminPages = () => {
                     />
                   </TableCell>
                   <TableCell>
-                    {new Date(page.updatedAt).toLocaleDateString()}
+                    {formatDate(page.updatedAt)}
                   </TableCell>
                   <TableCell align="right">
                     <IconButton

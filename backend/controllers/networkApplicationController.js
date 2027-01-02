@@ -16,6 +16,8 @@ const logger = require('../utils/logger');
 const rules = require('../utils/networkApplication');
 const storage = require('../utils/networkApplicationStorage');
 const emails = require('../utils/networkApplicationEmails');
+const { loadSiteSettings } = require('../services/siteSettings');
+const { alertAdmins } = require('../services/adminAlerts');
 
 const ACCOUNT_LINK_TTL_MS = 72 * 60 * 60 * 1000;
 const OPEN_STATUSES = ['new', 'under_review', 'interview'];
@@ -142,12 +144,17 @@ exports.submitApplication = async (req, res, next) => {
       userAgentHash: hashValue(req.get('user-agent') || '')
     });
 
-    const result = await sendEmail(emails.applicationReceivedEmail(application));
+    const result = await sendEmail(emails.applicationReceivedEmail(application, await loadSiteSettings()));
     if (!result.success) {
       logger.warn('network_application.confirmation_email_failed', {
         applicationNumber: application.applicationNumber
       });
     }
+    alertAdmins('networkApplication', {
+      name: application.fullName,
+      email: application.email,
+      applicationNumber: application.applicationNumber
+    });
 
     return res.status(201).json({
       success: true,
@@ -435,7 +442,7 @@ exports.convertApplication = async (req, res, next) => {
 
     const base = process.env.FRONTEND_URL || process.env.PUBLIC_BASE_URL || '';
     const link = setupToken ? `${base}/reset-password/${setupToken}` : null;
-    const result = await sendEmail(emails.profileCreatedEmail(claimed, link, `${base}/login`));
+    const result = await sendEmail(emails.profileCreatedEmail(claimed, link, `${base}/login`, await loadSiteSettings()));
     if (!result.success) {
       logger.warn('network_application.profile_email_failed', { applicationNumber: claimed.applicationNumber });
     }

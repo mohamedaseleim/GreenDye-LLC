@@ -4,10 +4,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import adminService from '../services/adminService';
+import { formatDateTime as formatDateAndTime } from '../utils/dateFormat';
 
-const formatDateTime = value => (value
-  ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  : '');
+const formatDateTime = value => (value ? formatDateAndTime(value) : '');
 const errorText = err => err?.response?.data?.message || err?.message || 'Something went wrong';
 export const STATUS_LABELS = { ok: 'Done', partial: 'Done, some people could not be checked', failed: 'Failed', running: 'Running' };
 

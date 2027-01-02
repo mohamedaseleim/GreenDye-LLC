@@ -54,6 +54,7 @@ import InteractiveCodeEditor from
 
 import InteractivePreview from
   '../components/InteractivePreview';
+import { formatDate } from '../utils/dateFormat';
 
 const LANGUAGES = [
   { value: 'en', label: 'English' },
@@ -623,9 +624,7 @@ const AdminInteractivePages = () => {
                   <TableCell>
                     {
                       page.updatedAt
-                        ? new Date(
-                            page.updatedAt
-                          ).toLocaleDateString()
+                        ? formatDate(page.updatedAt)
                         : 'N/A'
                     }
                   </TableCell>

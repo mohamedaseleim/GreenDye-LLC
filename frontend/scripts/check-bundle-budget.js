@@ -25,8 +25,12 @@ const rows = fs
 
 const main = rows.find((x) => x.file === entryFile);
 // total counts every lazy chunk, including admin-only editors that public
-// visitors never load.
-const limits = { main: 220000, chunk: 250000, total: 700000 };
+// visitors never load. It was raised from 700 kB to 720 kB for the Settings
+// tabs (email templates, notifications, localization, partner API) and
+// their texts in three languages, all loaded only by administrators or by
+// visitors who choose Arabic or French; main, what every visitor loads,
+// keeps its limit.
+const limits = { main: 220000, chunk: 250000, total: 720000 };
 const total = rows.reduce((n, x) => n + x.gzip, 0);
 const report = { main, largest: rows.slice(0, 10), totalGzip: total, chunks: rows.length, limits };
 console.log(JSON.stringify(report, null, 2));

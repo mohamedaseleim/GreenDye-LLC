@@ -194,8 +194,11 @@ describe('Content Settings API', () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.data.contactPage.email).toBe('contact@test.com');
-      expect(res.body.data.socialMedia.facebook).toBe('https://facebook.com/test');
+      expect(res.body.data.contactPage.officeHours.en).toBe('Mon-Fri: 9-5');
+      // The contact details and links are saved in Settings > General now;
+      // copies sent here are ignored.
+      expect(res.body.data.contactPage.email).not.toBe('contact@test.com');
+      expect(res.body.data.socialMedia.facebook).not.toBe('https://facebook.com/test');
     });
   });
 });

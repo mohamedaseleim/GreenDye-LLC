@@ -34,6 +34,7 @@ import Groups from '@mui/icons-material/Groups';
 import Speed from '@mui/icons-material/Speed';
 import Star from '@mui/icons-material/Star';
 import { toast } from 'react-toastify';
+import { Link as RouterLink } from 'react-router-dom';
 import adminService from '../services/adminService';
 const ICON_COMPONENTS={School,Verified,Language,People,TrendingUp,Security,Computer,Psychology,EmojiObjects,Groups,Speed,Star};
 
@@ -140,16 +141,6 @@ const AdminContentSettings = () => {
         },
       });
     }
-  };
-
-  const handleSocialMediaChange = (platform, value) => {
-    setSettings({
-      ...settings,
-      socialMedia: {
-        ...settings.socialMedia,
-        [platform]: value,
-      },
-    });
   };
 
   const handleFeatureChange = (
@@ -293,11 +284,7 @@ const AdminContentSettings = () => {
       } else if (activeTab === 2) {
         // Save Contact Page
         response = await adminService.updateContactContent({
-          email: settings.contactPage.email,
-          phone: settings.contactPage.phone,
-          address: settings.contactPage.address,
           officeHours: settings.contactPage.officeHours,
-          socialMedia: settings.socialMedia,
         });
         toast.success('Contact page content updated successfully');
       }
@@ -755,41 +742,12 @@ const AdminContentSettings = () => {
             Contact Page Content
           </Typography>
 
-          {/* Contact Information */}
-          <Box mb={4}>
-            <Typography variant="h6" gutterBottom>
-              Contact Information
-            </Typography>
-            <Grid container spacing={3}>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Email"
-                  type="email"
-                  value={settings.contactPage.email}
-                  onChange={(e) => handleContactChange('email', e.target.value)}
-                  helperText="Valid email format required (e.g., contact@example.com)"
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Phone"
-                  value={settings.contactPage.phone}
-                  onChange={(e) => handleContactChange('phone', e.target.value)}
-                  helperText="Phone number with digits, spaces, +, -, ( ) allowed"
-                />
-              </Grid>
-              <Grid item xs={12}>
-                <TextField
-                  fullWidth
-                  label="Address"
-                  value={settings.contactPage.address}
-                  onChange={(e) => handleContactChange('address', e.target.value)}
-                />
-              </Grid>
-            </Grid>
-          </Box>
+          {/* The email, phone, address and social links are edited in
+              Settings > General, the one place the site reads them from. */}
+          <Alert severity="info" sx={{ mb: 3 }}>
+            The email, phone number, address and social media links of the contact page are edited in{' '}
+            <RouterLink to="/admin/settings">Settings &gt; General</RouterLink>, where the rest of the site also reads them.
+          </Alert>
 
           {/* Office Hours */}
           <Box mb={4}>
@@ -810,64 +768,6 @@ const AdminContentSettings = () => {
             </Grid>
           </Box>
 
-          {/* Social Media Links */}
-          <Box>
-            <Typography variant="h6" gutterBottom>
-              Social Media Links
-            </Typography>
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Facebook URL"
-                  value={settings.socialMedia.facebook}
-                  onChange={(e) => handleSocialMediaChange('facebook', e.target.value)}
-                  helperText="e.g., https://facebook.com/yourpage"
-                  placeholder="https://facebook.com/greendye"
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Twitter URL"
-                  value={settings.socialMedia.twitter}
-                  onChange={(e) => handleSocialMediaChange('twitter', e.target.value)}
-                  helperText="e.g., https://twitter.com/yourhandle or https://x.com/yourhandle"
-                  placeholder="https://twitter.com/greendye"
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="LinkedIn URL"
-                  value={settings.socialMedia.linkedin}
-                  onChange={(e) => handleSocialMediaChange('linkedin', e.target.value)}
-                  helperText="e.g., https://linkedin.com/company/yourcompany"
-                  placeholder="https://linkedin.com/company/greendye"
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Instagram URL"
-                  value={settings.socialMedia.instagram}
-                  onChange={(e) => handleSocialMediaChange('instagram', e.target.value)}
-                  helperText="e.g., https://instagram.com/yourhandle"
-                  placeholder="https://instagram.com/greendye"
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="YouTube URL"
-                  value={settings.socialMedia.youtube}
-                  onChange={(e) => handleSocialMediaChange('youtube', e.target.value)}
-                  helperText="e.g., https://youtube.com/yourchannel"
-                  placeholder="https://youtube.com/greendye"
-                />
-              </Grid>
-            </Grid>
-          </Box>
         </Paper>
       )}
     </Container>

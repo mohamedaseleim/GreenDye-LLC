@@ -13,6 +13,7 @@ import {
   Typography
 } from '@mui/material';
 import apiClient from '../services/apiClient';
+import { formatDateTime } from '../utils/dateFormat';
 
 const STATUSES = [
   'new',
@@ -23,7 +24,7 @@ const STATUSES = [
 
 const formatDate = value => (
   value
-    ? new Date(value).toLocaleString()
+    ? formatDateTime(value)
     : 'Not available'
 );
 

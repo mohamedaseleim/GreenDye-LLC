@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { alertAdmins } = require('../services/adminAlerts');
 const logger = require('../utils/logger');
 
 const PublicInquiry =
@@ -102,6 +103,8 @@ exports.createPublicInquiry =
             req.get('user-agent') || ''
           )
       });
+
+      alertAdmins('publicInquiry', { name: payload.fullName, phone: payload.phone });
 
       return res.status(201).json({
         success: true,

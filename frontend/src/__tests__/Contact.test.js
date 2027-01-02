@@ -18,6 +18,10 @@ import apiClient from
 
 import { toast } from 'react-toastify';
 
+import { SiteSettingsProvider } from '../contexts/SiteSettingsContext';
+
+import { resetPublicSettings } from '../services/publicSettings';
+
 jest.mock(
   '../services/apiClient',
   () => ({
@@ -36,13 +40,12 @@ jest.mock(
   })
 );
 
-const settings = {
+// Office hours come from Content settings; the contact details and links
+// from Settings > General (the public settings).
+const content = {
   data: {
     data: {
       contactPage: {
-        email: 'office@example.com',
-        phone: '+1 202 555 0123',
-        address: '1209 Example Road, Albuquerque, NM, USA',
         officeHours: {
           en: 'Monday - Friday: 9:00 AM - 6:00 PM',
           ar: 'الاثنين - الجمعة: 9:00 صباحًا - 6:00 مساءً',
@@ -53,6 +56,24 @@ const settings = {
     }
   }
 };
+
+const publicSettings = {
+  data: {
+    data: {
+      general: {
+        siteName: 'GreenDye',
+        contactEmail: 'office@example.com',
+        contactPhone: '+1 202 555 0123',
+        contactAddress: '1209 Example Road, Albuquerque, NM, USA',
+        socialMedia: { linkedin: 'https://www.linkedin.com/company/example' }
+      },
+      localization: {},
+      compliance: { restrictedCountries: [] }
+    }
+  }
+};
+
+const renderContact = () => render(<SiteSettingsProvider><Contact /></SiteSettingsProvider>);
 
 const fillForm = () => {
   fireEvent.change(
@@ -81,7 +102,8 @@ describe(
   () => {
     beforeEach(() => {
       jest.clearAllMocks();
-      apiClient.get.mockResolvedValue(settings);
+      resetPublicSettings();
+      apiClient.get.mockImplementation(async url => (String(url).includes('/api/settings/public') ? publicSettings : content));
     });
 
     afterEach(async () => {
@@ -92,7 +114,7 @@ describe(
       'shows the page in Arabic',
       async () => {
         await i18n.changeLanguage('ar');
-        render(<Contact />);
+        renderContact();
 
         expect(
           await screen.findByRole(
@@ -122,7 +144,7 @@ describe(
         ).toBeInTheDocument();
 
         expect(
-          screen.getByText(
+          await screen.findByText(
             '1209 Example Road, Albuquerque, NM, USA'
           )
         ).toHaveAttribute('dir', 'auto');
@@ -137,7 +159,7 @@ describe(
       'falls back to the English office hours when a translation is empty',
       async () => {
         await i18n.changeLanguage('fr');
-        render(<Contact />);
+        renderContact();
 
         expect(
           await screen.findByText(
@@ -158,7 +180,7 @@ describe(
           }
         });
 
-        render(<Contact />);
+        renderContact();
         await screen.findByRole('heading', { level: 1 });
         fillForm();
 

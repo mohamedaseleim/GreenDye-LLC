@@ -143,27 +143,17 @@ exports.updateAboutContent = async (req, res) => {
 // @access  Private/Admin
 exports.updateContactContent = async (req, res) => {
   try {
-    const { email, phone, address, officeHours, socialMedia } = req.body;
+    // Only the office hours are kept here. The email, phone, address and
+    // social links moved to Settings > General, the one place the site reads
+    // them from; copies sent here are ignored.
+    const { officeHours } = req.body;
 
     const settings = await getOrCreateSettings();
-
-    // Update contact page content
-    // Input is already sanitized by express-validator middleware
-    if (email) settings.contactPage.email = email;
-    if (phone) settings.contactPage.phone = phone;
-    if (address) settings.contactPage.address = address;
 
     if (officeHours) {
       settings.contactPage.officeHours = {
         ...settings.contactPage.officeHours,
         ...officeHours,
-      };
-    }
-
-    if (socialMedia) {
-      settings.socialMedia = {
-        ...settings.socialMedia,
-        ...socialMedia,
       };
     }
 

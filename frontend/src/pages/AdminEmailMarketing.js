@@ -47,6 +47,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
+import { formatDate } from '../utils/dateFormat';
 
 const AdminEmailMarketing = () => {
   const { user } = useAuth();
@@ -531,7 +532,7 @@ const AdminEmailMarketing = () => {
                     <TableCell>{newsletter.totalSubscribers || 0}</TableCell>
                     <TableCell>{newsletter.sentCount || 0}</TableCell>
                     <TableCell>
-                      {newsletter.publishedAt ? new Date(newsletter.publishedAt).toLocaleDateString() : '-'}
+                      {newsletter.publishedAt ? formatDate(newsletter.publishedAt) : '-'}
                     </TableCell>
                     <TableCell>
                       <IconButton size="small" onClick={() => handleView(newsletter)}>

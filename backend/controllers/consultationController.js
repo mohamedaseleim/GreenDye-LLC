@@ -1,4 +1,5 @@
 const ConsultationService = require('../models/ConsultationService');
+const { alertAdmins } = require('../services/adminAlerts');
 const ConsultationRequest = require('../models/ConsultationRequest');
 const pick = require('../utils/pick');
 const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
@@ -266,6 +267,12 @@ exports.submitRequest = async (req, res, next) => {
       ...payload,
       client: req.user._id,
       status: 'submitted'
+    });
+    alertAdmins('consultationRequest', {
+      name: req.user.name,
+      email: req.user.email,
+      title: data.title,
+      reference: data.requestNumber
     });
 
     res.status(201).json({ success: true, data });

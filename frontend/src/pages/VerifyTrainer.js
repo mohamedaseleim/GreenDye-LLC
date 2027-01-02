@@ -20,6 +20,7 @@ import {
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Search, Person, Verified, School } from '@mui/icons-material';
 import apiClient from '../services/apiClient';
+import { formatDate } from '../utils/dateFormat';
 
 // "under_review" → "Under review", "verified" → "Verified".
 export const statusLabel = status => {
@@ -236,7 +237,7 @@ const VerifyTrainer = () => {
                       Valid until
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
-                      {new Date(trainer.accreditationExpiryDate).toLocaleDateString()}
+                      {formatDate(trainer.accreditationExpiryDate, { dateOnly: true })}
                     </Typography>
                   </Grid>
                 )}
@@ -306,7 +307,7 @@ const VerifyTrainer = () => {
                       Verified On
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
-                      {new Date(trainer.verificationDate).toLocaleDateString()}
+                      {formatDate(trainer.verificationDate)}
                     </Typography>
                   </Grid>
                 )}

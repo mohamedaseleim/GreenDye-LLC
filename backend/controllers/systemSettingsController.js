@@ -1,200 +1,239 @@
 const asyncHandler = require('express-async-handler');
 const SystemSettings = require('../models/SystemSettings');
+const ContentSettings = require('../models/ContentSettings');
 const ComplianceReview = require('../models/ComplianceReview');
+const ApiKey = require('../models/ApiKey');
+const ApiKeyUsage = require('../models/ApiKeyUsage');
 const { withTransaction } = require('../utils/transaction');
-const crypto = require('crypto');
 const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
 const { audit } = require('../utils/audit');
+const { CURRENCIES } = require('../utils/currencies');
+const { catalog, validateOverrides, SAMPLE_VALUES, LANGUAGES, TEMPLATES } = require('../utils/emailTemplates');
+const { sendEmail } = require('../services/emailService');
+const { buildTemplateEmail } = require('../services/templateEmail');
+const { loadSiteSettings, clearSiteSettingsCache } = require('../services/siteSettings');
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const URL_PATTERN = /^https?:\/\/[\w.-]+\.[\w.-]+(:\d+)?(\/[\w\-._~:/?#[\]@!$&'()*+,;=%]*)?$/i;
+const SOCIAL = ['facebook', 'twitter', 'linkedin', 'instagram', 'youtube'];
+const DATE_STYLES = ['auto', 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'];
+
+const fail = (res, message, status = 400) => {
+  res.status(status);
+  throw new Error(message);
+};
+// Settings changes are recorded in the audit log; a failed record does not
+// undo the change.
+const record = (req, action, id, before, after) => audit(req, action, 'SystemSettings', id, before, after).catch(() => {});
+
+const contactPage = async () => {
+  try {
+    return (await ContentSettings.findOne().select('contactPage socialMedia').lean()) || {};
+  } catch (_error) {
+    return {};
+  }
+};
+const legacyContact = content => ({ ...(content.contactPage || {}), socialMedia: content.socialMedia || {} });
+
+const isValidTimeZone = zone => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch (_error) {
+    return false;
+  }
+};
+// A logo or favicon: an image of the media library's Page category (the
+// public one, /uploads/page/...) or an https address.
+const isImageLink = value => value === '' || /^\/uploads\/page\/[\w.-]+$/.test(value) || (URL_PATTERN.test(value) && value.startsWith('https://'));
+
+// Everything the Settings page shows. API keys are listed separately and
+// never include the key.
+const adminView = async settings => ({
+  _id: settings._id,
+  general: SystemSettings.generalFor(settings, legacyContact(await contactPage())),
+  emails: settings.emails || {},
+  emailCatalog: catalog(),
+  alerts: SystemSettings.alertSettings(settings),
+  localization: SystemSettings.localizationFor(settings),
+  compliance: settings.compliance,
+  currencies: CURRENCIES,
+  updatedAt: settings.updatedAt
+});
 
 // @desc    Get system settings
-// @route   GET /api/admin/settings
+// @route   GET /api/settings
 // @access  Private/Admin
 exports.getSettings = asyncHandler(async (req, res) => {
   const settings = await SystemSettings.getSettings();
-  
-  res.status(200).json({
-    success: true,
-    data: settings
-  });
+  res.status(200).json({ success: true, data: await adminView(settings) });
 });
 
-// @desc    Update general settings
-// @route   PUT /api/admin/settings/general
+// @desc    Update general settings (site name, contact details, links)
+// @route   PUT /api/settings/general
 // @access  Private/Admin
 exports.updateGeneralSettings = asyncHandler(async (req, res) => {
-  const updates = req.body;
-  
-  // Validate email format if contactEmail is provided
-  if (updates.contactEmail) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(updates.contactEmail)) {
-      res.status(400);
-      throw new Error('Invalid email format for contact email');
-    }
+  const body = req.body || {};
+  const text = (name, max, { required = false } = {}) => {
+    const value = body[name] === undefined || body[name] === null ? '' : body[name];
+    if (typeof value !== 'string') fail(res, `${name} must be text`);
+    const trimmed = value.trim();
+    if (required && !trimmed) fail(res, `${name} is required`);
+    if (trimmed.length > max) fail(res, `${name} must be ${max} characters or fewer`);
+    return trimmed;
+  };
+  const general = {
+    siteName: text('siteName', 120, { required: true }),
+    siteDescription: text('siteDescription', 300),
+    siteLogo: text('siteLogo', 500),
+    favicon: text('favicon', 500),
+    contactEmail: text('contactEmail', 254).toLowerCase(),
+    contactPhone: text('contactPhone', 40),
+    contactAddress: text('contactAddress', 300),
+    contactDetailsSaved: true,
+    socialMedia: {}
+  };
+  if (general.contactEmail && !EMAIL.test(general.contactEmail)) fail(res, 'Invalid email format for contact email');
+  if (general.contactPhone && !/^[+\d][\d\s().-]{5,39}$/.test(general.contactPhone)) fail(res, 'Invalid contact phone number');
+  for (const field of ['siteLogo', 'favicon']) {
+    if (!isImageLink(general[field])) fail(res, `${field} must be an image of the media library's Page category (/uploads/page/...) or an https address`);
   }
-  
-  // Validate URL format for social media links if provided
-  if (updates.socialMedia) {
-    // Safer URL validation with strict pattern to prevent ReDoS
-    const urlRegex = /^https?:\/\/[\w.-]+\.[\w.-]+(:\d+)?(\/[\w\-._~:/?#[\]@!$&'()*+,;=%]*)?$/i;
-    const socialMediaFields = ['facebook', 'twitter', 'linkedin', 'instagram', 'youtube'];
-    
-    for (const field of socialMediaFields) {
-      if (updates.socialMedia[field] && updates.socialMedia[field].trim() !== '') {
-        const url = updates.socialMedia[field].trim();
-        // Additional length check to prevent extremely long URLs
-        if (url.length > 2048) {
-          res.status(400);
-          throw new Error(`URL for ${field} is too long (max 2048 characters)`);
-        }
-        if (!urlRegex.test(url)) {
-          res.status(400);
-          throw new Error(`Invalid URL format for ${field}`);
-        }
-      }
-    }
+  const social = body.socialMedia && typeof body.socialMedia === 'object' ? body.socialMedia : {};
+  for (const network of SOCIAL) {
+    const value = typeof social[network] === 'string' ? social[network].trim() : '';
+    if (value.length > 2048) fail(res, `URL for ${network} is too long (max 2048 characters)`);
+    if (value && !URL_PATTERN.test(value)) fail(res, `Invalid URL format for ${network}`);
+    general.socialMedia[network] = value;
   }
-  
-  const settings = await SystemSettings.updateSettings(
-    { general: updates },
-    req.user._id
-  );
-  
-  res.status(200).json({
-    success: true,
-    data: settings.general,
-    message: 'General settings updated successfully'
-  });
+
+  const before = await SystemSettings.getSettings();
+  const previous = SystemSettings.generalFor(before, legacyContact(await contactPage()));
+  const settings = await SystemSettings.updateSettings({ general }, req.user._id);
+  clearSiteSettingsCache();
+  const data = SystemSettings.generalFor(settings);
+  await record(req, 'settings.update_general', settings._id, previous, data);
+  res.status(200).json({ success: true, data, message: 'General settings updated successfully' });
 });
 
-// @desc    Update email templates
-// @route   PUT /api/admin/settings/email-templates
+// @desc    Save the texts of the site's emails
+// @route   PUT /api/settings/email-templates
 // @access  Private/Admin
 exports.updateEmailTemplates = asyncHandler(async (req, res) => {
-  const updates = req.body;
-  
-  // Validate email template types
-  const validTemplateTypes = ['welcome', 'passwordReset', 'serviceEngagement', 'certificateIssued'];
-  
-  // Check for invalid template types
-  for (const templateType in updates) {
-    if (!validTemplateTypes.includes(templateType)) {
-      res.status(400);
-      throw new Error(`Invalid email template type: ${templateType}. Valid types are: ${validTemplateTypes.join(', ')}`);
-    }
-    
-    // Validate template structure
-    const template = updates[templateType];
-    if (template && typeof template === 'object') {
-      // Both subject and body should be strings if provided
-      if (template.subject !== undefined && typeof template.subject !== 'string') {
-        res.status(400);
-        throw new Error(`Email template subject must be a string for ${templateType}`);
-      }
-      if (template.body !== undefined && typeof template.body !== 'string') {
-        res.status(400);
-        throw new Error(`Email template body must be a string for ${templateType}`);
-      }
-    }
-  }
-  
-  const settings = await SystemSettings.updateSettings(
-    { emailTemplates: updates },
-    req.user._id
-  );
-  
-  res.status(200).json({
-    success: true,
-    data: settings.emailTemplates,
-    message: 'Email templates updated successfully'
-  });
+  const { value, error } = validateOverrides(req.body?.templates ?? req.body ?? {});
+  if (error) fail(res, error);
+  const settings = await SystemSettings.updateSettings({ emails: value }, req.user._id);
+  clearSiteSettingsCache();
+  await record(req, 'settings.update_email_templates', settings._id, null, { templates: Object.keys(value) });
+  res.status(200).json({ success: true, data: settings.emails || {}, message: 'Email templates updated successfully' });
 });
 
-// @desc    Update notification settings
-// @route   PUT /api/admin/settings/notifications
+// @desc    Send one email template, with sample values, to check it
+// @route   POST /api/settings/email-templates/test
 // @access  Private/Admin
-exports.updateNotificationSettings = asyncHandler(async (req, res) => {
-  const settings = await SystemSettings.updateSettings(
-    { notifications: req.body },
-    req.user._id
-  );
-  
-  res.status(200).json({
-    success: true,
-    data: settings.notifications,
-    message: 'Notification settings updated successfully'
-  });
+// Body: { template, language, to?, draft?: { subject, body, button } }. The
+// draft (unsaved texts) is used instead of the saved ones when given.
+exports.testEmailTemplate = asyncHandler(async (req, res) => {
+  const { template, language = 'en', draft } = req.body || {};
+  if (!TEMPLATES[template]) fail(res, 'Choose an email template to test');
+  if (!LANGUAGES.includes(language)) fail(res, 'Unknown language');
+  const to = String(req.body?.to || req.user?.email || '').trim().toLowerCase();
+  if (!EMAIL.test(to)) fail(res, 'Enter the address that should receive the test email');
+
+  const site = await loadSiteSettings({ fresh: true });
+  const overrides = JSON.parse(JSON.stringify(site.emails || {}));
+  if (draft !== undefined) {
+    const { value, error } = validateOverrides({ [template]: { [language]: draft || {} } });
+    if (error) fail(res, error);
+    overrides[template] = { ...(overrides[template] || {}), [language]: value[template]?.[language] || {} };
+  }
+  const link = TEMPLATES[template].button ? `${process.env.FRONTEND_URL || 'https://consulting.greendye.org'}/` : undefined;
+  const email = buildTemplateEmail(template, { to, language, values: SAMPLE_VALUES, link, overrides }, site);
+  const result = await sendEmail({ ...email, subject: `[Test] ${email.subject}` });
+  if (!result.success) fail(res, 'The test email could not be sent. Check the email (SMTP) settings of the server.', 502);
+  res.status(200).json({ success: true, message: `Test email sent to ${to}` });
+});
+
+// @desc    Update the activity alerts
+// @route   PUT /api/settings/alerts
+// @access  Private/Admin
+exports.updateAlertSettings = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const adminEmail = typeof body.adminEmail === 'string' ? body.adminEmail.trim().toLowerCase() : '';
+  if (adminEmail && (!EMAIL.test(adminEmail) || adminEmail.length > 254)) fail(res, 'Invalid email address for the alerts');
+  const language = body.language === undefined || body.language === null ? '' : body.language;
+  if (!['', ...LANGUAGES].includes(language)) fail(res, 'Unknown language for the alerts');
+  if (body.userNotificationEmails !== undefined && typeof body.userNotificationEmails !== 'boolean') fail(res, 'userNotificationEmails must be true or false');
+  const events = {};
+  for (const [event, enabled] of Object.entries(body.events || {})) {
+    if (!SystemSettings.ALERT_EVENTS.includes(event)) fail(res, `Unknown alert: ${event}`);
+    if (typeof enabled !== 'boolean') fail(res, `The alert ${event} must be on or off`);
+    events[event] = enabled;
+  }
+  const before = await SystemSettings.getSettings();
+  const previous = SystemSettings.alertSettings(before);
+  const settings = await SystemSettings.updateSettings({
+    alerts: {
+      adminEmail,
+      language,
+      ...(body.userNotificationEmails !== undefined ? { userNotificationEmails: body.userNotificationEmails } : {}),
+      events
+    }
+  }, req.user._id);
+  clearSiteSettingsCache();
+  const data = SystemSettings.alertSettings(settings);
+  await record(req, 'settings.update_alerts', settings._id, previous, data);
+  res.status(200).json({ success: true, data, message: 'Alert settings updated successfully' });
 });
 
 // @desc    Update localization settings
-// @route   PUT /api/admin/settings/localization
+// @route   PUT /api/settings/localization
 // @access  Private/Admin
 exports.updateLocalizationSettings = asyncHandler(async (req, res) => {
-  const updates = req.body;
-  
-  // Validate language if provided
-  const validLanguages = ['en', 'ar', 'fr'];
-  if (updates.defaultLanguage && !validLanguages.includes(updates.defaultLanguage)) {
-    res.status(400);
-    throw new Error(`Invalid language. Must be one of: ${validLanguages.join(', ')}`);
+  const body = req.body || {};
+  const current = SystemSettings.localizationFor(await SystemSettings.getSettings());
+  const next = { ...current };
+
+  if (body.defaultLanguage !== undefined) {
+    if (!LANGUAGES.includes(body.defaultLanguage)) fail(res, `Invalid language. Must be one of: ${LANGUAGES.join(', ')}`);
+    next.defaultLanguage = body.defaultLanguage;
   }
-  
-  // Validate currency if provided
-  const validCurrencies = ['USD', 'EUR', 'EGP', 'SAR', 'NGN'];
-  if (updates.defaultCurrency && !validCurrencies.includes(updates.defaultCurrency)) {
-    res.status(400);
-    throw new Error(`Invalid currency. Must be one of: ${validCurrencies.join(', ')}`);
+  if (body.availableLanguages !== undefined) {
+    if (!Array.isArray(body.availableLanguages)) fail(res, 'Available languages must be an array');
+    const invalid = body.availableLanguages.filter(code => !LANGUAGES.includes(code));
+    if (invalid.length) fail(res, `Invalid languages: ${invalid.map(String).join(', ')}`);
+    if (!body.availableLanguages.length) fail(res, 'Keep at least one language');
+    next.availableLanguages = LANGUAGES.filter(code => body.availableLanguages.includes(code));
   }
-  
-  // Validate date format if provided
-  const validDateFormats = ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'];
-  if (updates.dateFormat && !validDateFormats.includes(updates.dateFormat)) {
-    res.status(400);
-    throw new Error(`Invalid date format. Must be one of: ${validDateFormats.join(', ')}`);
+  if (!next.availableLanguages.includes(next.defaultLanguage)) fail(res, 'The default language must be one of the available languages');
+
+  if (body.defaultCurrency !== undefined) {
+    if (!CURRENCIES.includes(body.defaultCurrency)) fail(res, `Invalid currency. Must be one of: ${CURRENCIES.join(', ')}`);
+    next.defaultCurrency = body.defaultCurrency;
   }
-  
-  // Validate availableLanguages if provided
-  if (updates.availableLanguages) {
-    if (!Array.isArray(updates.availableLanguages)) {
-      res.status(400);
-      throw new Error('Available languages must be an array');
-    }
-    
-    const invalidLanguages = updates.availableLanguages.filter(
-      lang => !validLanguages.includes(lang)
-    );
-    if (invalidLanguages.length > 0) {
-      res.status(400);
-      throw new Error(`Invalid languages: ${invalidLanguages.join(', ')}`);
-    }
+  if (body.availableCurrencies !== undefined) {
+    if (!Array.isArray(body.availableCurrencies)) fail(res, 'Available currencies must be an array');
+    const invalid = body.availableCurrencies.filter(code => !CURRENCIES.includes(code));
+    if (invalid.length) fail(res, `Invalid currencies: ${invalid.map(String).join(', ')}`);
+    if (!body.availableCurrencies.length) fail(res, 'Keep at least one currency');
+    next.availableCurrencies = CURRENCIES.filter(code => body.availableCurrencies.includes(code));
   }
-  
-  // Validate availableCurrencies if provided
-  if (updates.availableCurrencies) {
-    if (!Array.isArray(updates.availableCurrencies)) {
-      res.status(400);
-      throw new Error('Available currencies must be an array');
-    }
-    
-    const invalidCurrencies = updates.availableCurrencies.filter(
-      curr => !validCurrencies.includes(curr)
-    );
-    if (invalidCurrencies.length > 0) {
-      res.status(400);
-      throw new Error(`Invalid currencies: ${invalidCurrencies.join(', ')}`);
-    }
+  if (!next.availableCurrencies.includes(next.defaultCurrency)) fail(res, 'The default currency must be one of the available currencies');
+
+  if (body.dateStyle !== undefined) {
+    if (!DATE_STYLES.includes(body.dateStyle)) fail(res, `Invalid date format. Must be one of: ${DATE_STYLES.join(', ')}`);
+    next.dateStyle = body.dateStyle;
   }
-  
-  const settings = await SystemSettings.updateSettings(
-    { localization: updates },
-    req.user._id
-  );
-  
-  res.status(200).json({
-    success: true,
-    data: settings.localization,
-    message: 'Localization settings updated successfully'
-  });
+  if (body.timeZone !== undefined) {
+    const zone = typeof body.timeZone === 'string' ? body.timeZone.trim() : null;
+    if (zone === null || (zone && (zone.length > 64 || !isValidTimeZone(zone)))) fail(res, 'Invalid time zone');
+    next.timeZone = zone;
+  }
+
+  const settings = await SystemSettings.updateSettings({ localization: next }, req.user._id);
+  clearSiteSettingsCache();
+  const data = SystemSettings.localizationFor(settings);
+  await record(req, 'settings.update_localization', settings._id, current, data);
+  res.status(200).json({ success: true, data, message: 'Localization settings updated successfully' });
 });
 
 // @desc    Update compliance settings (countries the company does not serve)
@@ -261,264 +300,118 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Get all API keys
-// @route   GET /api/admin/settings/api-keys
+// ---- Partner API keys ----
+// Only a hash of each key is stored; the key is in the answer of create and
+// regenerate, once.
+
+const readKeyInput = (res, body, { partial = false } = {}) => {
+  const input = {};
+  if (!partial || body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name) fail(res, 'API key name is required');
+    if (name.length > 100) fail(res, 'The name must be 100 characters or fewer');
+    input.name = name;
+  }
+  if (!partial || body.description !== undefined) {
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    if (description.length > 500) fail(res, 'The description must be 500 characters or fewer');
+    input.description = description;
+  }
+  if (!partial || body.permissions !== undefined) {
+    if (!Array.isArray(body.permissions) || !body.permissions.length) fail(res, 'Choose at least one permission');
+    const invalid = body.permissions.filter(permission => !ApiKey.PERMISSIONS.includes(permission));
+    if (invalid.length) fail(res, `Invalid permissions: ${invalid.map(String).join(', ')}. Valid: ${ApiKey.PERMISSIONS.join(', ')}`);
+    input.permissions = [...new Set(body.permissions)];
+  }
+  if (!partial || body.expiresAt !== undefined) {
+    if (body.expiresAt === null || body.expiresAt === '' || body.expiresAt === undefined) {
+      input.expiresAt = null;
+    } else {
+      const date = new Date(body.expiresAt);
+      if (Number.isNaN(date.getTime())) fail(res, 'Invalid expiry date');
+      if (date <= new Date()) fail(res, 'The expiry date must be in the future');
+      input.expiresAt = date;
+    }
+  }
+  if (partial && body.isActive !== undefined) {
+    if (typeof body.isActive !== 'boolean') fail(res, 'isActive must be true or false');
+    input.isActive = body.isActive;
+  }
+  return input;
+};
+
+const newKey = () => {
+  const key = ApiKey.generate();
+  return { key, keyHash: ApiKey.hash(key), keyPrefix: key.slice(0, 12) };
+};
+
+// @desc    List the partner API keys
+// @route   GET /api/settings/api-keys
 // @access  Private/Admin
 exports.getApiKeys = asyncHandler(async (req, res) => {
-  const settings = await SystemSettings.getSettings();
-  
-  res.status(200).json({
-    success: true,
-    data: settings.apiKeys
-  });
+  const keys = await ApiKey.find().sort({ createdAt: -1 });
+  res.status(200).json({ success: true, data: keys.map(key => key.toPublic()), permissions: ApiKey.PERMISSIONS });
 });
 
-// @desc    Create new API key
-// @route   POST /api/admin/settings/api-keys
+// @desc    Create a partner API key
+// @route   POST /api/settings/api-keys
 // @access  Private/Admin
 exports.createApiKey = asyncHandler(async (req, res) => {
-  const { name, description, permissions, expiresAt } = req.body;
-  
-  // Validate required fields
-  if (!name || !name.trim()) {
-    res.status(400);
-    throw new Error('API key name is required');
-  }
-  
-  // Validate permissions if provided
-  if (permissions) {
-    if (!Array.isArray(permissions)) {
-      res.status(400);
-      throw new Error('Permissions must be an array');
-    }
-    
-    const validPermissions = ['read', 'write', 'delete', 'admin'];
-    const invalidPermissions = permissions.filter(
-      perm => !validPermissions.includes(perm)
-    );
-    
-    if (invalidPermissions.length > 0) {
-      res.status(400);
-      throw new Error(`Invalid permissions: ${invalidPermissions.join(', ')}. Valid permissions are: ${validPermissions.join(', ')}`);
-    }
-  }
-  
-  // Validate expiresAt if provided
-  if (expiresAt) {
-    const expiryDate = new Date(expiresAt);
-    if (isNaN(expiryDate.getTime())) {
-      res.status(400);
-      throw new Error('Invalid expiration date format');
-    }
-    
-    if (expiryDate <= new Date()) {
-      res.status(400);
-      throw new Error('Expiration date must be in the future');
-    }
-  }
-  
-  const settings = await SystemSettings.getSettings();
-  
-  // Check if an API key with the same name already exists
-  const existingKeyByName = settings.apiKeys.find(
-    apiKey => apiKey.name.toLowerCase() === name.trim().toLowerCase()
-  );
-  
-  if (existingKeyByName) {
-    res.status(400);
-    throw new Error('An API key with this name already exists');
-  }
-  
-  // Generate a secure random API key (64 hex characters = 256 bits of entropy)
-  // Collision probability is astronomically low (~2^-128 for UUID v4 equivalence)
-  const key = `gd_${crypto.randomBytes(32).toString('hex')}`;
-  
-  settings.apiKeys.push({
-    name: name.trim(),
-    key,
-    description: description ? description.trim() : '',
-    permissions: permissions || ['read'],
-    expiresAt: expiresAt || null,
-    isActive: true
-  });
-  
-  settings.updatedBy = req.user._id;
-  await settings.save();
-  
-  res.status(201).json({
-    success: true,
-    data: settings.apiKeys[settings.apiKeys.length - 1],
-    message: 'API key created successfully'
-  });
+  const input = readKeyInput(res, req.body || {});
+  const { key, keyHash, keyPrefix } = newKey();
+  const apiKey = await ApiKey.create({ ...input, keyHash, keyPrefix, createdBy: req.user._id });
+  await audit(req, 'api_key.create', 'ApiKey', apiKey._id, null, { name: apiKey.name, permissions: apiKey.permissions, expiresAt: apiKey.expiresAt }).catch(() => {});
+  res.status(201).json({ success: true, data: { ...apiKey.toPublic(), key }, message: 'API key created. Copy it now: it is not shown again.' });
 });
 
-// @desc    Update API key
-// @route   PUT /api/admin/settings/api-keys/:keyId
+// @desc    Change a partner API key (name, description, permissions,
+//          expiry, on or off)
+// @route   PUT /api/settings/api-keys/:keyId
 // @access  Private/Admin
 exports.updateApiKey = asyncHandler(async (req, res) => {
-  const { keyId } = req.params;
-  const { name, description, permissions, isActive, expiresAt } = req.body;
-  
-  const settings = await SystemSettings.getSettings();
-  const apiKey = settings.apiKeys.id(keyId);
-  
-  if (!apiKey) {
-    res.status(404);
-    throw new Error('API key not found');
-  }
-  
-  // Validate name if provided
-  if (name !== undefined) {
-    if (!name || !name.trim()) {
-      res.status(400);
-      throw new Error('API key name cannot be empty');
-    }
-    
-    // Check if another API key with the same name already exists
-    const existingKeyByName = settings.apiKeys.find(
-      key => key._id.toString() !== keyId && 
-             key.name.toLowerCase() === name.trim().toLowerCase()
-    );
-    
-    if (existingKeyByName) {
-      res.status(400);
-      throw new Error('An API key with this name already exists');
-    }
-    
-    apiKey.name = name.trim();
-  }
-  
-  if (description !== undefined) {
-    apiKey.description = description ? description.trim() : '';
-  }
-  
-  // Validate permissions if provided
-  if (permissions !== undefined) {
-    if (!Array.isArray(permissions)) {
-      res.status(400);
-      throw new Error('Permissions must be an array');
-    }
-    
-    const validPermissions = ['read', 'write', 'delete', 'admin'];
-    const invalidPermissions = permissions.filter(
-      perm => !validPermissions.includes(perm)
-    );
-    
-    if (invalidPermissions.length > 0) {
-      res.status(400);
-      throw new Error(`Invalid permissions: ${invalidPermissions.join(', ')}. Valid permissions are: ${validPermissions.join(', ')}`);
-    }
-    
-    apiKey.permissions = permissions;
-  }
-  
-  if (isActive !== undefined) {
-    if (typeof isActive !== 'boolean') {
-      res.status(400);
-      throw new Error('isActive must be a boolean value');
-    }
-    apiKey.isActive = isActive;
-  }
-  
-  // Validate expiresAt if provided
-  if (expiresAt !== undefined) {
-    if (expiresAt !== null) {
-      const expiryDate = new Date(expiresAt);
-      if (isNaN(expiryDate.getTime())) {
-        res.status(400);
-        throw new Error('Invalid expiration date format');
-      }
-      
-      if (expiryDate <= new Date()) {
-        res.status(400);
-        throw new Error('Expiration date must be in the future');
-      }
-      
-      apiKey.expiresAt = expiryDate;
-    } else {
-      apiKey.expiresAt = null;
-    }
-  }
-  
-  settings.updatedBy = req.user._id;
-  await settings.save();
-  
-  res.status(200).json({
-    success: true,
-    data: apiKey,
-    message: 'API key updated successfully'
-  });
+  const apiKey = await ApiKey.findById(req.params.keyId).catch(() => null);
+  if (!apiKey) fail(res, 'API key not found', 404);
+  const before = apiKey.toPublic();
+  Object.assign(apiKey, readKeyInput(res, req.body || {}, { partial: true }));
+  await apiKey.save();
+  await audit(req, 'api_key.update', 'ApiKey', apiKey._id, before, apiKey.toPublic()).catch(() => {});
+  res.status(200).json({ success: true, data: apiKey.toPublic(), message: 'API key updated successfully' });
 });
 
-// @desc    Delete API key
-// @route   DELETE /api/admin/settings/api-keys/:keyId
+// @desc    Delete a partner API key (calls with it stop at once)
+// @route   DELETE /api/settings/api-keys/:keyId
 // @access  Private/Admin
 exports.deleteApiKey = asyncHandler(async (req, res) => {
-  const { keyId } = req.params;
-  
-  const settings = await SystemSettings.getSettings();
-  const apiKey = settings.apiKeys.id(keyId);
-  
-  if (!apiKey) {
-    res.status(404);
-    throw new Error('API key not found');
-  }
-  
-  settings.apiKeys.pull(apiKey);
-  settings.updatedBy = req.user._id;
-  await settings.save();
-  
-  res.status(200).json({
-    success: true,
-    message: 'API key deleted successfully'
-  });
+  const apiKey = await ApiKey.findById(req.params.keyId).catch(() => null);
+  if (!apiKey) fail(res, 'API key not found', 404);
+  await ApiKey.deleteOne({ _id: apiKey._id });
+  await audit(req, 'api_key.delete', 'ApiKey', apiKey._id, apiKey.toPublic(), null).catch(() => {});
+  res.status(200).json({ success: true, message: 'API key deleted successfully' });
 });
 
-// @desc    Regenerate API key
-// @route   POST /api/admin/settings/api-keys/:keyId/regenerate
+// @desc    Replace a partner API key with a new one (the old one stops)
+// @route   POST /api/settings/api-keys/:keyId/regenerate
 // @access  Private/Admin
 exports.regenerateApiKey = asyncHandler(async (req, res) => {
-  const { keyId } = req.params;
-  
-  const settings = await SystemSettings.getSettings();
-  const apiKey = settings.apiKeys.id(keyId);
-  
-  if (!apiKey) {
-    res.status(404);
-    throw new Error('API key not found');
-  }
-  
-  // Generate a new key
-  apiKey.key = `gd_${crypto.randomBytes(32).toString('hex')}`;
-  apiKey.lastUsed = null;
-  
-  settings.updatedBy = req.user._id;
-  await settings.save();
-  
-  res.status(200).json({
-    success: true,
-    data: apiKey,
-    message: 'API key regenerated successfully'
-  });
+  const apiKey = await ApiKey.findById(req.params.keyId).catch(() => null);
+  if (!apiKey) fail(res, 'API key not found', 404);
+  const { key, keyHash, keyPrefix } = newKey();
+  apiKey.keyHash = keyHash;
+  apiKey.keyPrefix = keyPrefix;
+  apiKey.regeneratedAt = new Date();
+  await apiKey.save();
+  await audit(req, 'api_key.regenerate', 'ApiKey', apiKey._id, null, { name: apiKey.name }).catch(() => {});
+  res.status(200).json({ success: true, data: { ...apiKey.toPublic(), key }, message: 'API key regenerated. Copy it now: it is not shown again.' });
 });
 
-// @desc    Test email template
-// @route   POST /api/admin/settings/email-templates/test
+// @desc    The latest calls made with a partner API key
+// @route   GET /api/settings/api-keys/:keyId/usage
 // @access  Private/Admin
-exports.testEmailTemplate = asyncHandler(async (req, res) => {
-  const { templateType, testEmail } = req.body;
-  
-  if (!templateType || !testEmail) {
-    res.status(400);
-    throw new Error('Template type and test email are required');
-  }
-  
-  // This would integrate with your actual email service
-  // For now, we'll just return success
-  res.status(200).json({
-    success: true,
-    message: `Test email sent to ${testEmail}`
-  });
+exports.getApiKeyUsage = asyncHandler(async (req, res) => {
+  const apiKey = await ApiKey.findById(req.params.keyId).catch(() => null);
+  if (!apiKey) fail(res, 'API key not found', 404);
+  const usage = await ApiKeyUsage.find({ apiKey: apiKey._id }).sort({ at: -1 }).limit(100).lean();
+  res.status(200).json({ success: true, data: usage.map(({ at, method, endpoint, items, status, ip }) => ({ at, method, endpoint, items, status, ip })) });
 });
 
 // @desc    Get public settings (for frontend)
@@ -526,22 +419,12 @@ exports.testEmailTemplate = asyncHandler(async (req, res) => {
 // @access  Public
 exports.getPublicSettings = asyncHandler(async (req, res) => {
   const settings = await SystemSettings.getSettings();
-  
-  // Return only non-sensitive settings
+  const general = SystemSettings.generalFor(settings, legacyContact(await contactPage()));
   res.status(200).json({
     success: true,
     data: {
-      general: {
-        siteName: settings.general.siteName,
-        siteDescription: settings.general.siteDescription,
-        siteLogo: settings.general.siteLogo,
-        favicon: settings.general.favicon,
-        contactEmail: settings.general.contactEmail,
-        contactPhone: settings.general.contactPhone,
-        contactAddress: settings.general.contactAddress,
-        socialMedia: settings.general.socialMedia
-      },
-      localization: settings.localization,
+      general,
+      localization: SystemSettings.localizationFor(settings),
       compliance: {
         restrictedCountries: settings.compliance?.restrictedCountries || []
       }

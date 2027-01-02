@@ -170,14 +170,17 @@ const sendPendingAlerts = async () => {
     .lean();
   if (!alerts.length) return 0;
   const settings = await SystemSettings.getSettings();
-  const to = process.env.COMPLIANCE_ALERT_EMAIL || settings?.general?.contactEmail;
+  // The alerts address of Settings > Notifications, else the contact email
+  // of General. These alerts cannot be turned off there: a possible match
+  // must always reach someone.
+  const to = process.env.COMPLIANCE_ALERT_EMAIL || String(settings?.alerts?.adminEmail || '').trim() || settings?.general?.contactEmail;
   const ids = alerts.map(alert => alert._id);
   const failed = async reason => {
     await ScreeningAlert.updateMany({ _id: { $in: ids } }, { $inc: { attempts: 1 }, $set: { lastError: reason.slice(0, 300) } });
     logger.warn('csl_screening.alert_failed', { alerts: ids.length, reason });
     return 0;
   };
-  if (!to) return failed('No recipient: set the contact email in General settings or COMPLIANCE_ALERT_EMAIL');
+  if (!to) return failed('No recipient: set the alerts address (Settings > Notifications), the contact email (Settings > General) or COMPLIANCE_ALERT_EMAIL');
 
   const base = process.env.FRONTEND_URL || '';
   const items = alerts.map(alert =>

@@ -16,6 +16,7 @@ import {
 } from '@mui/material';
 import adminService from '../services/adminService';
 import { countryName } from '../utils/countries';
+import { formatDateTime as formatDateAndTime } from '../utils/dateFormat';
 
 export const FORM_LABELS = {
   consultation_request: 'Consultation request',
@@ -23,9 +24,7 @@ export const FORM_LABELS = {
   network_application: 'Join our network'
 };
 
-const formatDateTime = value => (value
-  ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  : '');
+const formatDateTime = value => (value ? formatDateAndTime(value) : '');
 const errorText = err => err?.response?.data?.message || err?.message || 'Something went wrong';
 
 // "+CU −IL" for what a save changed, or "no change".
