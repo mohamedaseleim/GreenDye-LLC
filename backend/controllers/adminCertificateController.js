@@ -79,7 +79,7 @@ exports.bulkUploadCertificates = async (req, res, next) => {
     const users=await User.find({email:{$in:emails}}).select('_id email').lean();
     const userByEmail=new Map(users.map(user=>[user.email,user._id]));
     const references=source.map(item=>String(item.credentialReference||'').trim().toUpperCase()).filter(Boolean);
-    const existing=await Certificate.find({credentialReference:{$in:references}}).select('credentialReference').lean();
+    const existing=await Certificate.find(Certificate.referenceFilter(references)).select('credentialReference').lean();
     const used=new Set(existing.map(item=>item.credentialReference));
     const accepted=[],failed=[];
     for(let index=0;index<source.length;index+=1){
