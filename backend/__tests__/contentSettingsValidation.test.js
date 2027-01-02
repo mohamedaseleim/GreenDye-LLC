@@ -274,7 +274,7 @@ describe('Content Settings Validation Tests', () => {
       expect(res.body.success).toBe(true);
     });
 
-    it('should escape HTML in address field', async () => {
+    it('should not save an address sent here (it is edited in Settings > General)', async () => {
       const maliciousData = {
         address: 'Address with <script>alert("XSS")</script> tags',
       };
@@ -286,9 +286,8 @@ describe('Content Settings Validation Tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.body.success).toBe(true);
-      // HTML should be escaped
       expect(res.body.data.contactPage.address).not.toContain('<script>');
-      expect(res.body.data.contactPage.address).toContain('&lt;');
+      expect(res.body.data.contactPage.address).not.toContain('Address with');
     });
   });
 
