@@ -1,4 +1,6 @@
 import { reportError } from '../services/errorReporter';
+import ComplianceReviewBanner from '../components/ComplianceReviewBanner';
+import ComplianceRecords from '../components/ComplianceRecords';
 import React, { useState, useEffect } from 'react';
 import {
   Box,
@@ -50,7 +52,11 @@ import adminService from '../services/adminService';
 import { countryName, countryOptions } from '../utils/countries';
 
 const AdminSettings = () => {
-  const [activeTab, setActiveTab] = useState(0);
+  // "?tab=compliance" (from the review reminder) opens the Compliance tab.
+  const [activeTab, setActiveTab] = useState(() => (
+    new URLSearchParams(window.location.search).get('tab') === 'compliance' ? 5 : 0
+  ));
+  const [complianceNote, setComplianceNote] = useState('');
   const [restrictedCountries, setRestrictedCountries] = useState([]);
   const [complianceReviewedAt, setComplianceReviewedAt] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -202,13 +208,30 @@ const AdminSettings = () => {
   const handleSaveComplianceSettings = async () => {
     try {
       setSaving(true);
-      const response = await adminService.updateComplianceSettings({ restrictedCountries });
+      const response = await adminService.updateComplianceSettings({ restrictedCountries, note: complianceNote.trim() });
       setRestrictedCountries(response.data?.restrictedCountries || restrictedCountries);
       setComplianceReviewedAt(response.data?.reviewedAt || new Date().toISOString());
+      setComplianceNote('');
       toast.success('Compliance settings saved successfully');
     } catch (error) {
       reportError('frontend.error', error);
       toast.error(error.response?.data?.message || 'Failed to save compliance settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // A review that changed nothing: keeps the date and the note.
+  const handleRecordComplianceReview = async () => {
+    try {
+      setSaving(true);
+      const response = await adminService.recordComplianceReview(complianceNote.trim());
+      setComplianceReviewedAt(response.data?.reviewedAt || new Date().toISOString());
+      setComplianceNote('');
+      toast.success('Review recorded');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to record the review');
+      reportError('frontend.error', error);
     } finally {
       setSaving(false);
     }
@@ -762,10 +785,14 @@ const AdminSettings = () => {
           {activeTab === 5 && (
             <Box>
               <Typography variant="h6" gutterBottom>Excluded countries</Typography>
+              <ComplianceReviewBanner showLink={false} refreshKey={complianceReviewedAt} />
               <Typography color="text.secondary" sx={{ mb: 2 }}>
-                Requests from these countries are refused on the consultation request and quick inquiry forms,
-                and nothing from them is stored. The policy excludes countries under comprehensive U.S. sanctions
-                (OFAC) or a U.S. State Department Level 4 &quot;Do Not Travel&quot; advisory. Review the list every three months.
+                Requests from these countries are refused on the consultation request, quick inquiry and
+                &quot;Join our network&quot; forms. Nothing that identifies the person is stored: only the date, the form
+                and the country of each refusal are counted. The policy excludes countries under comprehensive U.S.
+                sanctions (OFAC) or a U.S. State Department Level 4 &quot;Do Not Travel&quot; advisory, and promises a
+                review of the list at least every three months. Saving the list counts as a review; if nothing needs
+                to change, record the review without changes.
               </Typography>
               <Autocomplete
                 multiple
@@ -778,17 +805,33 @@ const AdminSettings = () => {
               />
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
                 {restrictedCountries.length} countries excluded
-                {complianceReviewedAt ? ` · last saved ${new Date(complianceReviewedAt).toLocaleDateString()}` : ''}
+                {complianceReviewedAt ? ` · last reviewed ${new Date(complianceReviewedAt).toLocaleDateString()}` : ''}
               </Typography>
-              <Button
-                variant="contained"
-                color="primary"
+              <TextField
+                label="What did you check? (optional)"
+                placeholder="For example: compared with the OFAC programs and the State Department Level 4 advisories"
+                value={complianceNote}
+                onChange={e => setComplianceNote(e.target.value)}
+                fullWidth
+                multiline
+                minRows={2}
+                inputProps={{ maxLength: 1000 }}
                 sx={{ mt: 2 }}
-                onClick={handleSaveComplianceSettings}
-                disabled={saving}
-              >
-                {saving ? 'Saving...' : 'Save Compliance Settings'}
-              </Button>
+              />
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  onClick={handleSaveComplianceSettings}
+                  disabled={saving}
+                >
+                  {saving ? 'Saving...' : 'Save Compliance Settings'}
+                </Button>
+                <Button variant="outlined" onClick={handleRecordComplianceReview} disabled={saving}>
+                  Record review without changes
+                </Button>
+              </Box>
+              <ComplianceRecords refreshKey={complianceReviewedAt} />
             </Box>
           )}
         </Box>

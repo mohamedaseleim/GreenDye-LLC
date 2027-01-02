@@ -1,5 +1,7 @@
 const { parsePhoneNumberFromString } = require('libphonenumber-js');
 const SystemSettings = require('../models/SystemSettings');
+const ComplianceRefusal = require('../models/ComplianceRefusal');
+const logger = require('./logger');
 const {
   DEFAULT_RESTRICTED_COUNTRIES,
   normalizeCountryCode
@@ -30,7 +32,7 @@ const countryFromPhone = phone => {
 };
 
 // Option (a) of the compliance policy: the request is refused at once and
-// nothing from it is stored.
+// nothing that identifies the person is stored.
 const sendRestrictedCountry = res =>
   res.status(403).json({
     success: false,
@@ -38,10 +40,27 @@ const sendRestrictedCountry = res =>
     message: 'We are unable to accept requests from this country under our compliance policy'
   });
 
+// Counts the refusal (date, form, reason and country only), so the company
+// can show the control works. A failure to count never blocks the answer.
+const recordRefusal = async ({ form, reason, country }) => {
+  try {
+    await ComplianceRefusal.create({ form, reason, country: normalizeCountryCode(country) || undefined });
+  } catch (error) {
+    logger.warn('compliance.refusal_not_recorded', { form, reason, message: error.message });
+  }
+};
+
+const refuseRestrictedCountry = async (res, details) => {
+  await recordRefusal(details);
+  return sendRestrictedCountry(res);
+};
+
 module.exports = {
   RESTRICTED_COUNTRY,
   getRestrictedCountries,
   isRestrictedCountry,
   countryFromPhone,
+  recordRefusal,
+  refuseRestrictedCountry,
   sendRestrictedCountry
 };

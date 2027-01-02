@@ -12,7 +12,7 @@ const {
 const {
   countryFromPhone,
   isRestrictedCountry,
-  sendRestrictedCountry
+  refuseRestrictedCountry
 } = require('../utils/compliance');
 
 const MINIMUM_FORM_TIME_MS = 1500;
@@ -74,13 +74,10 @@ exports.createPublicInquiry =
 
       // The form has no country field: the country comes from the
       // international phone number. Requests from excluded countries are
-      // refused and nothing is stored.
-      if (
-        await isRestrictedCountry(
-          countryFromPhone(payload.phone)
-        )
-      ) {
-        return sendRestrictedCountry(res);
+      // refused, and only the refusal is counted.
+      const phoneCountry = countryFromPhone(payload.phone);
+      if (await isRestrictedCountry(phoneCountry)) {
+        return refuseRestrictedCountry(res, { form: 'public_inquiry', reason: 'phone_country', country: phoneCountry });
       }
 
       await PublicInquiry.create({

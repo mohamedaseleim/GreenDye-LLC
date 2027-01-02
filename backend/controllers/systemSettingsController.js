@@ -1,5 +1,6 @@
 const asyncHandler = require('express-async-handler');
 const SystemSettings = require('../models/SystemSettings');
+const ComplianceReview = require('../models/ComplianceReview');
 const crypto = require('crypto');
 const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
 const { audit } = require('../utils/audit');
@@ -212,14 +213,31 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
     throw new Error(`Invalid country codes: ${invalid.map(String).join(', ')}`);
   }
 
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  if (note.length > 1000) {
+    res.status(400);
+    throw new Error('The note must be 1000 characters or fewer');
+  }
+
   const codes = [...new Set(restrictedCountries.map(normalizeCountryCode))].sort();
   const current = await SystemSettings.getSettings();
   const before = [...(current?.compliance?.restrictedCountries || [])];
+  const reviewedAt = new Date();
 
   const settings = await SystemSettings.updateSettings(
-    { compliance: { restrictedCountries: codes, reviewedAt: new Date() } },
+    { compliance: { restrictedCountries: codes, reviewedAt } },
     req.user._id
   );
+
+  // Saving the list counts as a review of it; what changed is kept.
+  const review = await ComplianceReview.create({
+    reviewedAt,
+    reviewedBy: req.user._id,
+    countries: codes,
+    added: codes.filter(code => !before.includes(code)),
+    removed: before.filter(code => !codes.includes(code)),
+    ...(note ? { note } : {})
+  });
 
   await audit(
     req,
@@ -233,6 +251,7 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     data: settings.compliance,
+    review,
     message: 'Compliance settings updated successfully'
   });
 });
