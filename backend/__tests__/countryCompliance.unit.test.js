@@ -6,7 +6,8 @@ jest.mock('../models/ConsultationRequest');
 jest.mock('../models/ConsultationService');
 jest.mock('../models/PublicInquiry');
 jest.mock('../models/ComplianceRefusal', () => ({ create: jest.fn(async () => ({})) }));
-jest.mock('../models/ComplianceReview', () => ({ create: jest.fn(async doc => ({ _id: 'review-1', ...doc })) }));
+jest.mock('../models/ComplianceReview', () => ({ create: jest.fn(async docs => docs.map(doc => ({ _id: 'review-1', ...doc }))) }));
+jest.mock('../utils/transaction', () => ({ withTransaction: jest.fn(work => work(undefined)) }));
 jest.mock('../utils/audit', () => ({ audit: jest.fn().mockResolvedValue({}) }));
 
 const SystemSettings = require('../models/SystemSettings');
@@ -112,6 +113,13 @@ describe('consultation request', () => {
     expect(ComplianceRefusal.create).toHaveBeenCalledWith({ form: 'consultation_request', reason: 'country', country: 'SY' });
   });
 
+  test('answers at once, without waiting for the refusal to be counted', async () => {
+    ComplianceRefusal.create.mockReturnValueOnce(new Promise(() => {}));
+    const res = mockResponse();
+    await consultationController.submitRequest(req({ country: 'CU' }), res, jest.fn());
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
   test('still refuses when the refusal cannot be counted', async () => {
     ComplianceRefusal.create.mockRejectedValueOnce(new Error('database down'));
     const res = mockResponse();
@@ -202,7 +210,7 @@ describe('compliance settings', () => {
     withRestricted(['IR', 'SY', 'IL']);
     SystemSettings.updateSettings.mockResolvedValue({ _id: 'settings-id', compliance: { restrictedCountries: ['CU', 'IR', 'SY'] } });
     const { res } = await run({ restrictedCountries: ['IR', 'SY', 'CU'], note: ' Checked against OFAC and State ' });
-    const review = ComplianceReview.create.mock.calls[0][0];
+    const [review] = ComplianceReview.create.mock.calls[0][0];
     expect(review).toMatchObject({
       reviewedBy: 'admin-1',
       countries: ['CU', 'IR', 'SY'],

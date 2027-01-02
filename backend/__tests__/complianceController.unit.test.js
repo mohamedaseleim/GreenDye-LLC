@@ -3,6 +3,7 @@ jest.mock('../models/ComplianceReview', () => ({ create: jest.fn(), find: jest.f
 jest.mock('../models/ComplianceRefusal', () => ({ aggregate: jest.fn() }));
 jest.mock('../utils/audit', () => ({ audit: jest.fn() }));
 jest.mock('../utils/compliance', () => ({ getRestrictedCountries: jest.fn(async () => ['CU', 'IR', 'SY']) }));
+jest.mock('../utils/transaction', () => ({ withTransaction: jest.fn(work => work('session-1')) }));
 
 const SystemSettings = require('../models/SystemSettings');
 const ComplianceReview = require('../models/ComplianceReview');
@@ -47,13 +48,16 @@ describe('monthsBack', () => {
 
 describe('recordComplianceReview', () => {
   it('keeps a review that changed nothing, with the current list and the note', async () => {
-    ComplianceReview.create.mockImplementation(async doc => ({ _id: 'r1', ...doc }));
+    ComplianceReview.create.mockImplementation(async docs => docs.map(doc => ({ _id: 'r1', ...doc })));
+    SystemSettings.updateSettings.mockResolvedValue({ compliance: { restrictedCountries: ['CU', 'IR', 'SY'] } });
     const res = await call(controller.recordComplianceReview, { body: { note: ' Matched with OFAC ' } });
 
     expect(res.statusCode).toBe(201);
-    const review = ComplianceReview.create.mock.calls[0][0];
+    const [[review], options] = ComplianceReview.create.mock.calls[0];
     expect(review).toMatchObject({ reviewedBy: 'admin-1', countries: ['CU', 'IR', 'SY'], added: [], removed: [], note: 'Matched with OFAC' });
-    expect(SystemSettings.updateSettings).toHaveBeenCalledWith({ compliance: { reviewedAt: review.reviewedAt } }, 'admin-1');
+    // Both writes run in the same transaction.
+    expect(options).toEqual({ session: 'session-1' });
+    expect(SystemSettings.updateSettings).toHaveBeenCalledWith({ compliance: { reviewedAt: review.reviewedAt } }, 'admin-1', { session: 'session-1' });
     expect(audit).toHaveBeenCalledWith(expect.anything(), 'compliance.review', 'ComplianceReview', 'r1', null, { countries: 3, note: 'Matched with OFAC' });
     expect(res.body.status).toMatchObject({ stale: false, daysSinceReview: 0, countryCount: 3 });
   });

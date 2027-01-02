@@ -50,8 +50,10 @@ const recordRefusal = async ({ form, reason, country }) => {
   }
 };
 
-const refuseRestrictedCountry = async (res, details) => {
-  await recordRefusal(details);
+// The refusal is answered at once: counting it is started but not awaited,
+// so a slow database never delays the answer.
+const refuseRestrictedCountry = (res, details) => {
+  recordRefusal(details);
   return sendRestrictedCountry(res);
 };
 

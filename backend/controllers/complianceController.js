@@ -6,6 +6,7 @@ const SystemSettings = require('../models/SystemSettings');
 const ComplianceReview = require('../models/ComplianceReview');
 const ComplianceRefusal = require('../models/ComplianceRefusal');
 const { audit } = require('../utils/audit');
+const { withTransaction } = require('../utils/transaction');
 const { getRestrictedCountries } = require('../utils/compliance');
 
 const REVIEW_EVERY_DAYS = 90;
@@ -46,17 +47,21 @@ exports.recordComplianceReview = async (req, res, next) => {
     if (note.length > NOTE_MAX) {
       return res.status(400).json({ success: false, message: `The note must be ${NOTE_MAX} characters or fewer` });
     }
-    const countries = await getRestrictedCountries();
     const now = new Date();
-    const review = await ComplianceReview.create({
-      reviewedAt: now,
-      reviewedBy: req.user._id,
-      countries,
-      added: [],
-      removed: [],
-      ...(note ? { note } : {})
+    // The review record and the review date are saved together, or not at all.
+    const { review, countries } = await withTransaction(async session => {
+      const settings = await SystemSettings.updateSettings({ compliance: { reviewedAt: now } }, req.user._id, { session });
+      const list = [...(settings?.compliance?.restrictedCountries || [])];
+      const [record] = await ComplianceReview.create([{
+        reviewedAt: now,
+        reviewedBy: req.user._id,
+        countries: list,
+        added: [],
+        removed: [],
+        ...(note ? { note } : {})
+      }], session ? { session } : undefined);
+      return { review: record, countries: list };
     });
-    await SystemSettings.updateSettings({ compliance: { reviewedAt: now } }, req.user._id);
     await audit(req, 'compliance.review', 'ComplianceReview', review._id, null, { countries: countries.length, note: note || undefined });
     return res.status(201).json({ success: true, data: review, status: reviewStatus(now, countries.length, now) });
   } catch (error) {

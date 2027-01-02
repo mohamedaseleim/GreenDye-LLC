@@ -1,6 +1,7 @@
 const asyncHandler = require('express-async-handler');
 const SystemSettings = require('../models/SystemSettings');
 const ComplianceReview = require('../models/ComplianceReview');
+const { withTransaction } = require('../utils/transaction');
 const crypto = require('crypto');
 const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
 const { audit } = require('../utils/audit');
@@ -220,23 +221,27 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
   }
 
   const codes = [...new Set(restrictedCountries.map(normalizeCountryCode))].sort();
-  const current = await SystemSettings.getSettings();
-  const before = [...(current?.compliance?.restrictedCountries || [])];
   const reviewedAt = new Date();
 
-  const settings = await SystemSettings.updateSettings(
-    { compliance: { restrictedCountries: codes, reviewedAt } },
-    req.user._id
-  );
-
-  // Saving the list counts as a review of it; what changed is kept.
-  const review = await ComplianceReview.create({
-    reviewedAt,
-    reviewedBy: req.user._id,
-    countries: codes,
-    added: codes.filter(code => !before.includes(code)),
-    removed: before.filter(code => !codes.includes(code)),
-    ...(note ? { note } : {})
+  // The list, its review date and the review record (what was added and
+  // removed) are saved together, or not at all.
+  const { settings, review, before } = await withTransaction(async session => {
+    const current = await SystemSettings.getSettings(session);
+    const previous = [...(current?.compliance?.restrictedCountries || [])];
+    const saved = await SystemSettings.updateSettings(
+      { compliance: { restrictedCountries: codes, reviewedAt } },
+      req.user._id,
+      { session }
+    );
+    const [record] = await ComplianceReview.create([{
+      reviewedAt,
+      reviewedBy: req.user._id,
+      countries: codes,
+      added: codes.filter(code => !previous.includes(code)),
+      removed: previous.filter(code => !codes.includes(code)),
+      ...(note ? { note } : {})
+    }], session ? { session } : undefined);
+    return { settings: saved, review: record, before: previous };
   });
 
   await audit(

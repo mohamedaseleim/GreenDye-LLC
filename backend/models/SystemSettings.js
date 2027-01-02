@@ -205,16 +205,17 @@ const SystemSettingsSchema = new mongoose.Schema({
 });
 
 // Ensure only one settings document exists (singleton pattern)
-SystemSettingsSchema.statics.getSettings = async function() {
-  let settings = await this.findOne();
+// session (optional) runs the read and the save inside a transaction.
+SystemSettingsSchema.statics.getSettings = async function(session) {
+  let settings = await this.findOne().session(session || null);
   if (!settings) {
-    settings = await this.create({});
+    [settings] = await this.create([{}], session ? { session } : undefined);
   }
   return settings;
 };
 
-SystemSettingsSchema.statics.updateSettings = async function(updates, userId) {
-  const settings = await this.getSettings();
+SystemSettingsSchema.statics.updateSettings = async function(updates, userId, { session } = {}) {
+  const settings = await this.getSettings(session);
   
   const isPlainObject = value => {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -276,7 +277,7 @@ SystemSettingsSchema.statics.updateSettings = async function(updates, userId) {
   settings.updatedBy = userId;
   settings.updatedAt = Date.now();
   
-  await settings.save();
+  await settings.save(session ? { session } : undefined);
   return settings;
 };
 

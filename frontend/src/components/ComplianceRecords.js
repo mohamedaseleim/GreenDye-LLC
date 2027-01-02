@@ -39,6 +39,7 @@ export const changeText = review => {
 
 const ComplianceRecords = ({ refreshKey }) => {
   const [reviews, setReviews] = useState(null);
+  const [reviewPages, setReviewPages] = useState(null);
   const [refusals, setRefusals] = useState(null);
   const [error, setError] = useState('');
 
@@ -50,11 +51,24 @@ const ComplianceRecords = ({ refreshKey }) => {
         adminService.getComplianceRefusals(12)
       ]);
       setReviews(reviewRes.data || []);
+      setReviewPages(reviewRes.pagination || null);
       setRefusals(refusalRes);
     } catch (err) {
       setError(errorText(err));
     }
   }, []);
+
+  // Older reviews, a page at a time: they are kept for ten years.
+  const loadOlderReviews = async () => {
+    setError('');
+    try {
+      const res = await adminService.getComplianceReviews((reviewPages?.page || 1) + 1);
+      setReviews(current => [...(current || []), ...(res.data || [])]);
+      setReviewPages(res.pagination || null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
@@ -88,6 +102,9 @@ const ComplianceRecords = ({ refreshKey }) => {
           {review.note ? ` — ${review.note}` : ''}
         </Typography>
       ))}
+      {reviews && reviewPages && reviews.length < reviewPages.total && (
+        <Button size="small" onClick={loadOlderReviews}>Show older reviews</Button>
+      )}
 
       <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>Requests refused because of their country</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>

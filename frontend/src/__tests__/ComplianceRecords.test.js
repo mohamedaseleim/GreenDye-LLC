@@ -58,6 +58,22 @@ describe('ComplianceRecords', () => {
   });
 });
 
+describe('ComplianceRecords history', () => {
+  it('loads older reviews a page at a time', async () => {
+    const review = (id, note) => ({ _id: id, reviewedAt: '2027-01-02T00:30:00Z', countries: ['IR'], added: [], removed: [], note });
+    adminService.getComplianceReviews
+      .mockResolvedValueOnce({ data: [review('r11', 'Newest')], pagination: { page: 1, limit: 1, total: 2, pages: 2 } })
+      .mockResolvedValueOnce({ data: [review('r1', 'Oldest')], pagination: { page: 2, limit: 1, total: 2, pages: 2 } });
+    adminService.getComplianceRefusals.mockResolvedValue({ data: [], total: 0 });
+    render(<ComplianceRecords />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show older reviews' }));
+    expect(await screen.findByText(/Oldest/)).toBeInTheDocument();
+    expect(adminService.getComplianceReviews).toHaveBeenLastCalledWith(2);
+    expect(screen.queryByRole('button', { name: 'Show older reviews' })).not.toBeInTheDocument();
+  });
+});
+
 describe('ComplianceReviewBanner', () => {
   const renderBanner = () => render(<MemoryRouter><ComplianceReviewBanner /></MemoryRouter>);
 

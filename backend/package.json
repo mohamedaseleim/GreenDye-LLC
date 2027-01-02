@@ -19,7 +19,8 @@
     "migrate:money:dry": "node scripts/migrate-money-minor-units.js --dry-run",
     "migrate:credentials": "node scripts/migrate-certificate-credentials.js",
     "migrate:credential-references": "node scripts/migrate-credential-references.js",
-    "test:legacy": "jest --config jest.legacy.config.js --runInBand"
+    "test:legacy": "jest --config jest.legacy.config.js --runInBand",
+    "db:compliance-indexes": "node scripts/ensure-compliance-indexes.js"
   },
   "keywords": [
     "consulting",
