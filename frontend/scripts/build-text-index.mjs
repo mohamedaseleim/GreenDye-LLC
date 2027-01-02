@@ -26,7 +26,7 @@ const FILE_GROUPS = [
   [/^pages\/(Dashboard|Projects|ProjectDetail|Proposals|TrainerDashboard)\.js$/, 'clientArea'],
   [/^pages\/(NotFound|DynamicPage|InteractivePage)\.js$/, 'pages'],
   [/^components\/RouteTitle\.js$/, 'titles'],
-  [/^(pages\/Admin|components\/settings\/|components\/(Compliance|Screening|Sanctions|AdminRoute|HtmlCodeEditor|InteractiveCodeEditor|InteractivePreview))/, 'admin']
+  [/^(pages\/Admin|components\/settings\/|components\/(Compliance|Screening|Sanctions|AdminRoute|HtmlCodeEditor|InteractiveCodeEditor|InteractivePreview|OffsiteBackupStatus))/, 'admin']
 ];
 // Keys built from a value (t(`workStatus_${status}`)) are found by prefix.
 const PREFIX_GROUPS = [

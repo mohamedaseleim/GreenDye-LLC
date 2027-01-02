@@ -801,7 +801,12 @@
   "stx_restoreOriginal",
   "stx_saved",
   "stx_restored",
-  "stx_saveFailed"
+  "stx_saveFailed",
+  "ob_title",
+  "ob_none",
+  "ob_ok",
+  "ob_stale",
+  "ob_failed"
  ],
  "unused": [
   "view",

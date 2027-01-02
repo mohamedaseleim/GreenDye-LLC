@@ -781,5 +781,10 @@
   "seo_privacy_title": "Privacy Policy",
   "seo_privacy_description": "How GreenDye for Training and Consultancy collects, uses and protects personal data, including SMS messaging consent.",
   "seo_terms_title": "Terms and Conditions",
-  "seo_terms_description": "Terms and conditions for using the GreenDye for Training and Consultancy website and services, including the SMS messaging program."
+  "seo_terms_description": "Terms and conditions for using the GreenDye for Training and Consultancy website and services, including the SMS messaging program.",
+  "ob_title": "Copy on Google Drive",
+  "ob_none": "No copy has been made to Google Drive yet. It starts once the daily copy is set up on the server (docs/OFFSITE_BACKUP.md).",
+  "ob_ok": "Last copy {{when}}, encrypted: {{count}} database backups and the uploaded files; replaced or deleted files are kept {{days}} days.",
+  "ob_stale": "It is more than two days old: check the daily copy on the server.",
+  "ob_failed": "The last copy failed ({{when}}): {{reason}}. Earlier copies on Google Drive are kept."
 }

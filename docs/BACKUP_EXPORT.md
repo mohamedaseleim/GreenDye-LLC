@@ -4,6 +4,10 @@
 
 The Backup & Export Tools feature provides administrators with comprehensive data management capabilities, including database backups, data exports for GDPR compliance, and restore/import functionality.
 
+## Offsite copy
+
+The database backups and the uploaded files are also copied every night, encrypted, to Google Drive: see [OFFSITE_BACKUP.md](OFFSITE_BACKUP.md). The Backup page shows the last copy.
+
 ## Features
 
 ### 1. Database Backup

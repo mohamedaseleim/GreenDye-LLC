@@ -43,11 +43,13 @@ import {
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
 import { formatDateTime } from '../utils/dateFormat';
+import OffsiteBackupStatus from '../components/OffsiteBackupStatus';
 
 const AdminBackup = () => {
   const [loading, setLoading] = useState(true);
   const [backups, setBackups] = useState([]);
   const [exports, setExports] = useState([]);
+  const [offsite, setOffsite] = useState(null);
   const [processing, setProcessing] = useState(false);
   const [openRestoreDialog, setOpenRestoreDialog] = useState(false);
   const [openImportDialog, setOpenImportDialog] = useState(false);
@@ -65,6 +67,7 @@ const AdminBackup = () => {
       const response = await adminService.listBackups();
       setBackups(response.data.backups || []);
       setExports(response.data.exports || []);
+      setOffsite(response.data.offsite || null);
     } catch (error) {
       reportError('frontend.error', error);
       toast.error('Failed to load backup list');
@@ -217,6 +220,8 @@ const AdminBackup = () => {
       </Typography>
 
       {processing && <LinearProgress sx={{ mb: 2 }} />}
+
+      <OffsiteBackupStatus status={offsite} />
 
       <Grid container spacing={3} sx={{ mb: 4 }}>
         {/* Database Backup Card */}

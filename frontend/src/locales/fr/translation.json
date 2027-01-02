@@ -781,5 +781,10 @@
   "seo_privacy_title": "Politique de confidentialité",
   "seo_privacy_description": "Comment GreenDye pour la formation et le conseil collecte, utilise et protège les données personnelles, y compris le consentement aux SMS.",
   "seo_terms_title": "Conditions générales",
-  "seo_terms_description": "Conditions d’utilisation du site et des services de GreenDye pour la formation et le conseil, y compris le programme de SMS."
+  "seo_terms_description": "Conditions d’utilisation du site et des services de GreenDye pour la formation et le conseil, y compris le programme de SMS.",
+  "ob_title": "Copie sur Google Drive",
+  "ob_none": "Aucune copie n’a encore été faite sur Google Drive. Elle commence une fois la copie quotidienne configurée sur le serveur (docs/OFFSITE_BACKUP.md).",
+  "ob_ok": "Dernière copie {{when}}, chiffrée : {{count}} sauvegardes de la base et les fichiers téléversés ; les fichiers remplacés ou supprimés sont gardés {{days}} jours.",
+  "ob_stale": "Elle date de plus de deux jours : vérifiez la copie quotidienne sur le serveur.",
+  "ob_failed": "La dernière copie a échoué ({{when}}) : {{reason}}. Les copies précédentes sur Google Drive sont conservées."
 }

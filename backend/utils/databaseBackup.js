@@ -127,4 +127,27 @@ const pruneBackups = async ({ dir = BACKUP_DIR, prefix = AUTO_PREFIX, keep = DEF
   return removed;
 };
 
-module.exports = { AUTO_PREFIX, BACKUP_DIR, DEFAULT_KEEP, checkDump, createBackup, pruneBackups, runMongoTool };
+// The last run of deployment/scripts/offsite-backup.sh (the encrypted copy
+// on Google Drive), or null when it never ran. stale: older than two days.
+const OFFSITE_STATUS = 'offsite-status.json';
+const readOffsiteStatus = async (dir = BACKUP_DIR, now = Date.now()) => {
+  let status;
+  try {
+    status = JSON.parse(await fsp.readFile(path.join(dir, OFFSITE_STATUS), 'utf8'));
+  } catch (_error) {
+    return null;
+  }
+  if (!status || typeof status !== 'object') return null;
+  const finished = Date.parse(status.finishedAt);
+  return {
+    ok: status.ok === true,
+    finishedAt: Number.isNaN(finished) ? null : new Date(finished).toISOString(),
+    message: String(status.message || '').slice(0, 400),
+    databaseCopies: Number.isFinite(status.databaseCopies) ? status.databaseCopies : 0,
+    latestDatabaseCopy: String(status.latestDatabaseCopy || '').slice(0, 200),
+    keepDays: Number.isFinite(status.keepDays) ? status.keepDays : null,
+    stale: Number.isNaN(finished) || now - finished > 2 * 24 * 60 * 60 * 1000
+  };
+};
+
+module.exports = { AUTO_PREFIX, BACKUP_DIR, DEFAULT_KEEP, OFFSITE_STATUS, checkDump, createBackup, pruneBackups, readOffsiteStatus, runMongoTool };

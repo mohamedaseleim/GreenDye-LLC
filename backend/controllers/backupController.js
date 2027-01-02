@@ -6,7 +6,7 @@ const path = require('path');
 const archiver = require('archiver');
 const { safeExtractZip: extract } = require('../utils/safeExtractZip');
 const mongoose = require('mongoose');
-const { createBackup, runMongoTool } = require('../utils/databaseBackup');
+const { createBackup, runMongoTool, readOffsiteStatus } = require('../utils/databaseBackup');
 
 // Get all model names for data export
 const getAllModelNames = () => {
@@ -434,7 +434,9 @@ const listBackups = asyncHandler(async (req, res) => {
       success: true,
       data: {
         backups: backups.sort((a, b) => b.created - a.created),
-        exports: exports.sort((a, b) => b.created - a.created)
+        exports: exports.sort((a, b) => b.created - a.created),
+        // The encrypted copy on Google Drive (docs/OFFSITE_BACKUP.md).
+        offsite: await readOffsiteStatus(backupDir)
       }
     });
   } catch (error) {
