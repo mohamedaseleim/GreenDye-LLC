@@ -473,5 +473,9 @@
   "join_errSubmit": "The application could not be sent. Please try again later.",
   "complianceReviewDue": "The list of excluded countries was last reviewed {{days}} days ago. The compliance policy promises a review at least every {{every}} days.",
   "complianceReviewNever": "The list of excluded countries has no recorded review yet. The compliance policy promises a review at least every {{every}} days.",
-  "complianceReviewOpen": "Review the list"
+  "complianceReviewOpen": "Review the list",
+  "screeningReviewDue": "The daily check against the U.S. Consolidated Screening List found possible matches to review:",
+  "screeningTypeTrainer": "trainer",
+  "screeningTypeConsultant": "consultant",
+  "screeningTypeClient": "client"
 }

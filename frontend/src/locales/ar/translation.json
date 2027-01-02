@@ -473,5 +473,9 @@
   "join_errSubmit": "تعذر إرسال الطلب. يُرجى المحاولة لاحقًا.",
   "complianceReviewDue": "آخر مراجعة لقائمة الدول المستبعدة كانت قبل {{days}} يومًا، وسياسة الامتثال تعد بمراجعتها كل {{every}} يومًا على الأقل.",
   "complianceReviewNever": "لا توجد مراجعة مسجلة لقائمة الدول المستبعدة بعد، وسياسة الامتثال تعد بمراجعتها كل {{every}} يومًا على الأقل.",
-  "complianceReviewOpen": "راجع القائمة"
+  "complianceReviewOpen": "راجع القائمة",
+  "screeningReviewDue": "وجد الفحص اليومي على القائمة الأمريكية الموحدة للفحص تطابقات محتملة تحتاج مراجعتك:",
+  "screeningTypeTrainer": "مدرب",
+  "screeningTypeConsultant": "استشاري",
+  "screeningTypeClient": "عميل"
 }

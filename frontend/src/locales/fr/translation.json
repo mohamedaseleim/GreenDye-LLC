@@ -473,5 +473,9 @@
   "join_errSubmit": "La candidature n’a pas pu être envoyée. Veuillez réessayer plus tard.",
   "complianceReviewDue": "La liste des pays exclus a été revue pour la dernière fois il y a {{days}} jours. La politique de conformité prévoit une revue au moins tous les {{every}} jours.",
   "complianceReviewNever": "Aucune revue de la liste des pays exclus n'est encore enregistrée. La politique de conformité prévoit une revue au moins tous les {{every}} jours.",
-  "complianceReviewOpen": "Revoir la liste"
+  "complianceReviewOpen": "Revoir la liste",
+  "screeningReviewDue": "Le contrôle quotidien sur la Consolidated Screening List des États-Unis a trouvé des correspondances possibles à examiner :",
+  "screeningTypeTrainer": "formateur",
+  "screeningTypeConsultant": "consultant",
+  "screeningTypeClient": "client"
 }

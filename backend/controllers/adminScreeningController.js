@@ -7,6 +7,8 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 
 const SanctionsScreening = require('../models/SanctionsScreening');
+const ScreeningRun = require('../models/ScreeningRun');
+const { processRun, reserveRun } = require('../jobs/cslScreening');
 const Trainer = require('../models/Trainer');
 const Consultant = require('../models/Consultant');
 const User = require('../models/User');
@@ -111,6 +113,14 @@ exports.createScreening = async (req, res, next) => {
     const exists = await MODELS[payload.subjectType].exists({ _id: payload.subject });
     if (!exists) return res.status(404).json({ success: false, message: 'The person to screen was not found' });
 
+    // A possible match from the daily check needs a reasoned answer.
+    if (payload.result === 'no_match') {
+      const latest = await rules.latestScreening(payload.subjectType, payload.subject);
+      if (latest && latest.result === 'possible_match') {
+        return badRequest(res, 'The daily check found a possible match: record "Possible match cleared" with the reason, or "Confirmed match"', 'result');
+      }
+    }
+
     if (req.file) await scanBuffer(req.file.buffer);
 
     const id = new mongoose.Types.ObjectId();
@@ -166,6 +176,79 @@ exports.downloadEvidence = async (req, res, next) => {
     res.type(record.evidence.mimeType);
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(safeFileName(record.evidence.originalName))}`);
     return res.sendFile(target);
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// @route GET /api/admin/screenings/runs?limit=10
+// The latest runs of the daily automatic check.
+exports.listRuns = async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+    const data = await ScreeningRun.find({})
+      .sort({ startedAt: -1, _id: -1 })
+      .limit(limit)
+      .select('-lock')
+      .populate('startedBy', 'name')
+      .lean();
+    return res.json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const RECENT_RUN_MS = 10 * 60 * 1000;
+
+// @route POST /api/admin/screenings/runs
+// Starts the automatic check now. The run is reserved before answering
+// (one at a time, none within 10 minutes of the last), then it goes on in
+// the background; the list of runs shows when it has finished.
+exports.startRun = async (req, res, next) => {
+  try {
+    let run;
+    try {
+      run = await reserveRun({ trigger: 'manual', startedBy: req.user._id, cooldownMs: RECENT_RUN_MS });
+    } catch (error) {
+      if (error.statusCode === 409) return res.status(409).json({ success: false, message: error.message });
+      throw error;
+    }
+    processRun(run).catch(error => logger.error('csl_screening.failed', { message: error.message }));
+    await audit(req, 'sanctions_screening.run_started', 'ScreeningRun', run._id, null, null);
+    return res.status(202).json({ success: true, data: { _id: run._id }, message: 'The check has started. It usually takes a minute or two.' });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// @route GET /api/admin/screenings/pending-review
+// People whose latest screening is a possible match from the automatic
+// check: they need an administrator's answer.
+exports.pendingReview = async (req, res, next) => {
+  try {
+    const rows = await SanctionsScreening.aggregate([
+      { $sort: { screenedAt: -1, _id: -1 } },
+      {
+        $group: {
+          _id: { subjectType: '$subjectType', subject: '$subject' },
+          result: { $first: '$result' },
+          screenedAt: { $first: '$screenedAt' },
+          names: { $first: '$names' },
+          matches: { $first: '$matches' }
+        }
+      },
+      { $match: { result: 'possible_match' } },
+      { $sort: { screenedAt: -1 } },
+      { $limit: 100 }
+    ]);
+    const data = rows.map(row => ({
+      subjectType: row._id.subjectType,
+      subject: row._id.subject,
+      name: row.names?.[0]?.name || '',
+      screenedAt: row.screenedAt,
+      matches: (row.matches || []).length
+    }));
+    return res.json({ success: true, data });
   } catch (error) {
     return next(error);
   }

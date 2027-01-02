@@ -23,7 +23,9 @@ import {
 import adminService from '../services/adminService';
 
 export const CSL_SEARCH_URL = 'https://www.trade.gov/data-visualization/csl-search';
-export const RESULT_LABELS = { no_match: 'No match', cleared: 'Possible match cleared', match: 'Confirmed match' };
+export const RESULT_LABELS = { no_match: 'No match', cleared: 'Possible match cleared', match: 'Confirmed match', possible_match: 'Possible match found by the daily check' };
+// The results an administrator can record (possible_match comes only from the daily check).
+const MANUAL_RESULTS = ['no_match', 'cleared', 'match'];
 export const ROLE_LABELS = { person: 'Person', alias: 'Other name', entity: 'Organization', owner: 'Owner (25% or more)' };
 const ACCEPTED = 'application/pdf,image/jpeg,image/png';
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -41,6 +43,7 @@ export const statusText = status => {
   if (!status || status.code === 'SCREENING_REQUIRED') return { label: 'Not screened', color: 'default' };
   if (status.code === 'SCREENING_MATCH') return { label: 'Confirmed match: do not go ahead', color: 'error' };
   if (status.code === 'SCREENING_EXPIRED') return { label: `Older than ${status.validDays || 30} days: screen again`, color: 'warning' };
+  if (status.code === 'SCREENING_REVIEW') return { label: 'Possible match: review it', color: 'warning' };
   return { label: `Clear until ${formatDate(status.validUntil)}`, color: 'success' };
 };
 
@@ -177,6 +180,11 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
       </Typography>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
       {saved && <Alert severity="success" sx={{ mb: 1 }}>{saved}</Alert>}
+      {status?.code === 'SCREENING_REVIEW' && (
+        <Alert severity="warning" sx={{ mb: 1 }}>
+          The daily check found names on the Consolidated Screening List close to this person&apos;s. Compare each listed party below with the person (date of birth, nationality, address), then record &quot;Possible match cleared&quot; with the reason, or &quot;Confirmed match&quot;. Approval and the company&apos;s signature are blocked until then.
+        </Alert>
+      )}
       {status?.code === 'SCREENING_MATCH' && (
         <Alert severity="error" sx={{ mb: 1 }}>
           Do not approve, sign or deliver anything. Consult a lawyer. If money was received from this person, hold it, do not refund it, and report it to OFAC within 10 business days.
@@ -230,8 +238,8 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
           <FormControl component="fieldset" sx={{ display: 'block', mb: 1 }}>
             <FormLabel component="legend">Result</FormLabel>
             <RadioGroup value={form.result} onChange={e => setForm(current => ({ ...current, result: e.target.value }))}>
-              {Object.entries(RESULT_LABELS).map(([value, label]) => (
-                <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={label} />
+              {MANUAL_RESULTS.filter(value => value !== 'no_match' || status?.code !== 'SCREENING_REVIEW').map(value => (
+                <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={RESULT_LABELS[value]} />
               ))}
             </RadioGroup>
           </FormControl>
@@ -282,7 +290,7 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
       {records && records.length > 0 && (
         <Box>
           {records.map(record => (
-            <Typography key={record._id} variant="body2" sx={{ mb: 0.5 }}>
+            <Typography key={record._id} component="div" variant="body2" sx={{ mb: 0.5 }}>
               {formatDateTime(record.screenedAt)} · {RESULT_LABELS[record.result] || record.result}
               {' · '}{(record.names || []).map(item => item.name).join(', ')}
               {record.screenedBy?.name ? ` · ${record.screenedBy.name}` : ''}
@@ -293,6 +301,19 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
                   {' · '}
                   <Link component="button" type="button" variant="body2" onClick={() => download(record)}>evidence</Link>
                 </>
+              )}
+              {(record.matches || []).length > 0 && (
+                <Box component="ul" sx={{ mt: 0.5, mb: 1, pl: 3 }}>
+                  {record.matches.map(match => (
+                    <li key={match.entryId}>
+                      {match.listedName}
+                      {match.type ? ` · ${match.type}` : ''}
+                      {match.source ? ` · ${match.source}` : ''}
+                      {(match.programs || []).length ? ` · ${match.programs.join(', ')}` : ''}
+                      {match.searchedName ? ` (compared with "${match.searchedName}")` : ''}
+                    </li>
+                  ))}
+                </Box>
               )}
             </Typography>
           ))}

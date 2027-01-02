@@ -8,6 +8,7 @@ const { app } = require('../server');
 const User = require('../models/User');
 const Trainer = require('../models/Trainer');
 const SanctionsScreening = require('../models/SanctionsScreening');
+const ScreeningRun = require('../models/ScreeningRun');
 
 const PDF = Buffer.from('%PDF-1.7\n%screening result\n');
 const DAY = 24 * 60 * 60 * 1000;
@@ -105,6 +106,57 @@ describe('Admin sanctions screening API', () => {
     expect(page.body.data).toHaveLength(1);
     expect(page.body.data[0].result).toBe('no_match');
     expect(page.body.status.code).toBe('SCREENING_CLEAR');
+  });
+
+  it('blocks approval after a possible match from the daily check, and lists it for review', async () => {
+    await record({ result: 'no_match', screenedAt: new Date(Date.now() - DAY) });
+    await record({
+      method: 'automatic',
+      result: 'possible_match',
+      source: 'Consolidated Screening List (trade.gov), daily automatic check',
+      matches: [{ entryId: 'sdn-1', source: 'SDN', type: 'Individual', listedName: 'ALI, Muhammad', searchedName: 'Mohamed Ali', programs: ['SDGT'] }]
+    });
+    expect((await approve().expect(409)).body.code).toBe('SCREENING_REVIEW');
+
+    const pending = await request(app)
+      .get('/api/admin/screenings/pending-review')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(pending.body.data).toEqual([expect.objectContaining({ subjectType: 'trainer', subject: String(trainer._id), name: 'Mohamed Ali', matches: 1 })]);
+
+    // The administrator's answer ends the review and the block.
+    await record({ result: 'cleared', clearedReason: 'Different date of birth and nationality' });
+    const after = await request(app).get('/api/admin/screenings/pending-review').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(after.body.data).toEqual([]);
+    await approve().expect(200);
+  });
+
+  it('refuses possible_match from the form: only the daily check writes it', async () => {
+    const res = await request(app)
+      .post('/api/admin/screenings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .field('subjectType', 'trainer')
+      .field('subject', String(trainer._id))
+      .field('names', JSON.stringify(['Mohamed Ali']))
+      .field('result', 'possible_match')
+      .expect(400);
+    expect(res.body.field).toBe('result');
+  });
+
+  it('lets only one check run at a time, in the database too', async () => {
+    const { reserveRun } = require('../jobs/cslScreening');
+    await ScreeningRun.init();
+    const first = await reserveRun({ now: new Date() });
+    await expect(reserveRun({ now: new Date() })).rejects.toMatchObject({ statusCode: 409 });
+    // Finishing releases the lock; a finished run keeps no lock.
+    await ScreeningRun.updateOne({ _id: first._id }, { $set: { status: 'ok', finishedAt: new Date() }, $unset: { lock: '' } });
+    await expect(reserveRun({ now: new Date() })).resolves.toMatchObject({ status: 'running' });
+  });
+
+  it('lists the runs of the daily check', async () => {
+    await ScreeningRun.create({ startedAt: new Date(), finishedAt: new Date(), status: 'ok', listEntries: 26391, peopleChecked: 1, possibleMatches: 0, newRecords: 0 });
+    const runs = await request(app).get('/api/admin/screenings/runs').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(runs.body.data[0]).toMatchObject({ status: 'ok', listEntries: 26391 });
   });
 
   it('keeps records unchangeable in the database', async () => {

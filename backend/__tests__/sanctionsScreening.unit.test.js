@@ -45,6 +45,7 @@ describe('parseScreeningPayload', () => {
     [{ subjectType: 'supplier' }, 'subjectType'],
     [{ subject: 'not-an-id' }, 'subject'],
     [{ result: 'maybe' }, 'result'],
+    [{ result: 'possible_match' }, 'result'],
     [{ names: '[]' }, 'names'],
     [{ names: 'not json' }, 'names'],
     [{ names: JSON.stringify([{ name: 'A', role: 'friend' }]) }, 'names'],
@@ -72,6 +73,12 @@ describe('evaluate', () => {
 
   it('refuses a screening older than 30 days', () => {
     expect(rules.evaluate({ result: 'no_match', screenedAt: daysAgo(31) }, now)).toMatchObject({ ok: false, code: 'SCREENING_EXPIRED' });
+  });
+
+  it('waits for a review after the automatic check found a possible match', () => {
+    const gate = rules.evaluate({ result: 'possible_match', screenedAt: daysAgo(0) }, now);
+    expect(gate).toMatchObject({ ok: false, code: 'SCREENING_REVIEW' });
+    expect(gate.message).toMatch(/Review it and record the result/);
   });
 
   it('refuses a confirmed match however recent, and says what to do', () => {

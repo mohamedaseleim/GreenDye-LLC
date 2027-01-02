@@ -4,7 +4,7 @@
 const mongoose = require('mongoose');
 const SanctionsScreening = require('../models/SanctionsScreening');
 
-const { SUBJECT_TYPES, RESULTS, NAME_ROLES } = SanctionsScreening;
+const { SUBJECT_TYPES, MANUAL_RESULTS, NAME_ROLES } = SanctionsScreening;
 
 // A screening counts for approvals and signatures for this many days.
 const VALID_DAYS = 30;
@@ -52,7 +52,7 @@ const parseScreeningPayload = (body = {}) => {
   if (!SUBJECT_TYPES.includes(subjectType)) throw fieldError('subjectType', 'must be trainer, consultant or client');
   if (!mongoose.Types.ObjectId.isValid(String(body.subject || ''))) throw fieldError('subject', 'is not a valid id');
   const result = body.result;
-  if (!RESULTS.includes(result)) throw fieldError('result', 'must be no_match, cleared or match');
+  if (!MANUAL_RESULTS.includes(result)) throw fieldError('result', 'must be no_match, cleared or match');
   const clearedReason = text(body.clearedReason, 1000);
   if (result === 'cleared' && !clearedReason) {
     throw fieldError('clearedReason', 'is required when a possible match was cleared');
@@ -85,6 +85,14 @@ const evaluate = (latest, now = new Date()) => {
       code: 'SCREENING_MATCH',
       latest,
       message: 'The latest sanctions screening found a confirmed match. Do not go ahead: consult a lawyer, and if money was received from this person, hold it and report it to OFAC within 10 business days.'
+    };
+  }
+  if (latest.result === 'possible_match') {
+    return {
+      ok: false,
+      code: 'SCREENING_REVIEW',
+      latest,
+      message: 'The daily automatic check found a possible match on the Consolidated Screening List. Review it and record the result before going ahead.'
     };
   }
   const validUntil = new Date(new Date(latest.screenedAt).getTime() + VALID_DAYS * DAY_MS);
