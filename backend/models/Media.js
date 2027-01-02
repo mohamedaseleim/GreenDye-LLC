@@ -90,7 +90,6 @@ MediaSchema.pre('save', function() {
 
 // Indexes
 MediaSchema.index({ type: 1, category: 1 });
-MediaSchema.index({ uploadedBy: 1 });
 MediaSchema.index({ tags: 1 });
 
 module.exports = mongoose.model('Media', MediaSchema);

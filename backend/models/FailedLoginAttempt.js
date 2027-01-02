@@ -32,6 +32,5 @@ const FailedLoginAttemptSchema = new mongoose.Schema({
 // Index for efficient queries
 FailedLoginAttemptSchema.index({ email: 1, attemptedAt: -1 });
 FailedLoginAttemptSchema.index({ ipAddress: 1, attemptedAt: -1 });
-FailedLoginAttemptSchema.index({ createdAt: 1 }, { expireAfterSeconds: 2592000 });
 
 module.exports = mongoose.model('FailedLoginAttempt', FailedLoginAttemptSchema);

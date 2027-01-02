@@ -61,7 +61,8 @@ const CertificateSchema = new mongoose.Schema({
   source: { type: String, enum: ['green','moodle','manual','partner','external'], default: 'green' },
   externalReference: { externalCertificateId: String, externalVerificationUrl: String },
   credentialTitle: { type: String, required: true, trim: true, maxlength: 240 },
-  credentialReference: { type: String, required: true, trim: true, uppercase: true, index: true },
+  // Indexed below as unique (credentialReference_unique_v1).
+  credentialReference: { type: String, required: true, trim: true, uppercase: true },
   // Legacy import aliases retained for historical records only.
   courseTitle: { type: String, required: false, select: false },
   courseName: { type: Map, of: String, required: false, select: false },
@@ -171,8 +172,6 @@ CertificateSchema.pre('save', async function () {
 });
 
 // Indexes for fast lookups
-CertificateSchema.index({ certificateId: 1 });
-CertificateSchema.index({ user: 1 });
 CertificateSchema.index({ isValid: 1, isRevoked: 1 });
 CertificateSchema.index({ status: 1, issueDate: -1 });
 CertificateSchema.index({ credentialReference: 1 }, { name: 'credentialReference_unique_v1', unique: true, partialFilterExpression: { credentialReference: { $type: 'string' } } });

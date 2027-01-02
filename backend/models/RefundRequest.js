@@ -38,7 +38,6 @@ const RefundRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Index for quickly retrieving requests by payment
-RefundRequestSchema.index({ payment: 1 });
+// The unique payment field above also indexes requests by payment.
 
 module.exports = mongoose.model('RefundRequest', RefundRequestSchema);
