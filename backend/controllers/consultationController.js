@@ -2,7 +2,7 @@ const ConsultationService = require('../models/ConsultationService');
 const ConsultationRequest = require('../models/ConsultationRequest');
 const pick = require('../utils/pick');
 const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
-const { isRestrictedCountry, sendRestrictedCountry } = require('../utils/compliance');
+const { isRestrictedCountry, refuseRestrictedCountry } = require('../utils/compliance');
 
 const serviceFields = [
   'name',
@@ -245,7 +245,7 @@ exports.submitRequest = async (req, res, next) => {
       });
     }
     if (await isRestrictedCountry(payload.country)) {
-      return sendRestrictedCountry(res);
+      return refuseRestrictedCountry(res, { form: 'consultation_request', reason: 'country', country: payload.country });
     }
 
     if (payload.service) {

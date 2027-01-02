@@ -470,5 +470,8 @@
   "join_errDuplicate": "An application with this email address is already being reviewed. We will contact you about it.",
   "join_errRateLimit": "Too many attempts. Please try again in an hour.",
   "join_errServerField": "Please check the information in this step.",
-  "join_errSubmit": "The application could not be sent. Please try again later."
+  "join_errSubmit": "The application could not be sent. Please try again later.",
+  "complianceReviewDue": "The list of excluded countries was last reviewed {{days}} days ago. The compliance policy promises a review at least every {{every}} days.",
+  "complianceReviewNever": "The list of excluded countries has no recorded review yet. The compliance policy promises a review at least every {{every}} days.",
+  "complianceReviewOpen": "Review the list"
 }

@@ -1,5 +1,7 @@
 const asyncHandler = require('express-async-handler');
 const SystemSettings = require('../models/SystemSettings');
+const ComplianceReview = require('../models/ComplianceReview');
+const { withTransaction } = require('../utils/transaction');
 const crypto = require('crypto');
 const { isCountryCode, normalizeCountryCode } = require('../utils/countries');
 const { audit } = require('../utils/audit');
@@ -212,14 +214,35 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
     throw new Error(`Invalid country codes: ${invalid.map(String).join(', ')}`);
   }
 
-  const codes = [...new Set(restrictedCountries.map(normalizeCountryCode))].sort();
-  const current = await SystemSettings.getSettings();
-  const before = [...(current?.compliance?.restrictedCountries || [])];
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  if (note.length > 1000) {
+    res.status(400);
+    throw new Error('The note must be 1000 characters or fewer');
+  }
 
-  const settings = await SystemSettings.updateSettings(
-    { compliance: { restrictedCountries: codes, reviewedAt: new Date() } },
-    req.user._id
-  );
+  const codes = [...new Set(restrictedCountries.map(normalizeCountryCode))].sort();
+  const reviewedAt = new Date();
+
+  // The list, its review date and the review record (what was added and
+  // removed) are saved together, or not at all.
+  const { settings, review, before } = await withTransaction(async session => {
+    const current = await SystemSettings.getSettings(session);
+    const previous = [...(current?.compliance?.restrictedCountries || [])];
+    const saved = await SystemSettings.updateSettings(
+      { compliance: { restrictedCountries: codes, reviewedAt } },
+      req.user._id,
+      { session }
+    );
+    const [record] = await ComplianceReview.create([{
+      reviewedAt,
+      reviewedBy: req.user._id,
+      countries: codes,
+      added: codes.filter(code => !previous.includes(code)),
+      removed: previous.filter(code => !codes.includes(code)),
+      ...(note ? { note } : {})
+    }], session ? { session } : undefined);
+    return { settings: saved, review: record, before: previous };
+  });
 
   await audit(
     req,
@@ -233,6 +256,7 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     data: settings.compliance,
+    review,
     message: 'Compliance settings updated successfully'
   });
 });

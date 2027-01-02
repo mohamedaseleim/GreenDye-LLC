@@ -5,11 +5,16 @@ jest.mock('../models/SystemSettings');
 jest.mock('../models/ConsultationRequest');
 jest.mock('../models/ConsultationService');
 jest.mock('../models/PublicInquiry');
+jest.mock('../models/ComplianceRefusal', () => ({ create: jest.fn(async () => ({})) }));
+jest.mock('../models/ComplianceReview', () => ({ create: jest.fn(async docs => docs.map(doc => ({ _id: 'review-1', ...doc }))) }));
+jest.mock('../utils/transaction', () => ({ withTransaction: jest.fn(work => work(undefined)) }));
 jest.mock('../utils/audit', () => ({ audit: jest.fn().mockResolvedValue({}) }));
 
 const SystemSettings = require('../models/SystemSettings');
 const ConsultationRequest = require('../models/ConsultationRequest');
 const PublicInquiry = require('../models/PublicInquiry');
+const ComplianceRefusal = require('../models/ComplianceRefusal');
+const ComplianceReview = require('../models/ComplianceReview');
 const { audit } = require('../utils/audit');
 const {
   COUNTRY_CODES,
@@ -99,12 +104,27 @@ describe('consultation request', () => {
     expect(ConsultationRequest.create).not.toHaveBeenCalled();
   });
 
-  test('refuses an excluded country without storing anything', async () => {
+  test('refuses an excluded country, storing only the count of the refusal', async () => {
     const res = mockResponse();
     await consultationController.submitRequest(req({ country: 'sy' }), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(403);
     expect(res.json.mock.calls[0][0].code).toBe('RESTRICTED_COUNTRY');
     expect(ConsultationRequest.create).not.toHaveBeenCalled();
+    expect(ComplianceRefusal.create).toHaveBeenCalledWith({ form: 'consultation_request', reason: 'country', country: 'SY' });
+  });
+
+  test('answers at once, without waiting for the refusal to be counted', async () => {
+    ComplianceRefusal.create.mockReturnValueOnce(new Promise(() => {}));
+    const res = mockResponse();
+    await consultationController.submitRequest(req({ country: 'CU' }), res, jest.fn());
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  test('still refuses when the refusal cannot be counted', async () => {
+    ComplianceRefusal.create.mockRejectedValueOnce(new Error('database down'));
+    const res = mockResponse();
+    await consultationController.submitRequest(req({ country: 'IR' }), res, jest.fn());
+    expect(res.status).toHaveBeenCalledWith(403);
   });
 
   test('stores the request with the country code in upper case', async () => {
@@ -137,6 +157,8 @@ describe('public inquiry', () => {
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
     expect(PublicInquiry.create).not.toHaveBeenCalled();
+    // Only the count: no name, phone number or message.
+    expect(ComplianceRefusal.create).toHaveBeenCalledWith({ form: 'public_inquiry', reason: 'phone_country', country: 'SY' });
   });
 
   test('accepts a phone number from another country', async () => {
@@ -182,5 +204,21 @@ describe('compliance settings', () => {
     expect(update.compliance.reviewedAt).toBeInstanceOf(Date);
     expect(audit).toHaveBeenCalledTimes(1);
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test('keeps each save as a review with what was added and removed', async () => {
+    withRestricted(['IR', 'SY', 'IL']);
+    SystemSettings.updateSettings.mockResolvedValue({ _id: 'settings-id', compliance: { restrictedCountries: ['CU', 'IR', 'SY'] } });
+    const { res } = await run({ restrictedCountries: ['IR', 'SY', 'CU'], note: ' Checked against OFAC and State ' });
+    const [review] = ComplianceReview.create.mock.calls[0][0];
+    expect(review).toMatchObject({
+      reviewedBy: 'admin-1',
+      countries: ['CU', 'IR', 'SY'],
+      added: ['CU'],
+      removed: ['IL'],
+      note: 'Checked against OFAC and State'
+    });
+    expect(review.reviewedAt).toEqual(SystemSettings.updateSettings.mock.calls[0][0].compliance.reviewedAt);
+    expect(res.json.mock.calls[0][0].review).toMatchObject({ _id: 'review-1' });
   });
 });

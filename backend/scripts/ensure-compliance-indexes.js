@@ -1,0 +1,32 @@
+// Creates the indexes of the compliance records. Production starts with
+// autoIndex off, so new indexes are created here, once per deployment that
+// adds them. Safe to run again: existing indexes are left as they are.
+// The ten-year expiry of refusal counts is checked at the end.
+
+require('dotenv').config();
+const mongoose = require('mongoose');
+const SanctionsScreening = require('../models/SanctionsScreening');
+const ComplianceRefusal = require('../models/ComplianceRefusal');
+const ComplianceReview = require('../models/ComplianceReview');
+
+const describe = index =>
+  `${JSON.stringify(index.key)}${index.expireAfterSeconds ? ` expires after ${index.expireAfterSeconds}s` : ''}`;
+
+(async () => {
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
+  for (const Model of [SanctionsScreening, ComplianceRefusal, ComplianceReview]) {
+    await Model.createIndexes();
+    const indexes = await Model.collection.indexes();
+    console.log(`${Model.modelName}: ${indexes.map(describe).join(', ')}`);
+  }
+  const ttl = (await ComplianceRefusal.collection.indexes()).find(index => index.key.at === 1);
+  if (!ttl || ttl.expireAfterSeconds !== ComplianceRefusal.TEN_YEARS_SECONDS) {
+    throw new Error('The ten-year expiry index of ComplianceRefusal is missing or different');
+  }
+  console.log('OK: refusal counts expire after ten years');
+  await mongoose.disconnect();
+})().catch(async error => {
+  console.error('FAILED:', error.message);
+  await mongoose.disconnect().catch(() => {});
+  process.exit(1);
+});

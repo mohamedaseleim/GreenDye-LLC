@@ -10,7 +10,10 @@ const {
   DEFAULT_RESTRICTED_COUNTRIES
 } = require('../utils/countries');
 
-// No database here: the settings come from the default country list.
+// No database here: refusals are not counted, and the settings come
+// from the default country list.
+require('../models/ComplianceRefusal').create = async () => ({});
+
 SystemSettings.getSettings =
   async () => ({
     compliance: {

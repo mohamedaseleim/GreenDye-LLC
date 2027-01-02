@@ -51,6 +51,7 @@ jest.mock('../services/emailService', () => ({
   sendEmail: jest.fn(async () => ({ success: true })),
   createEmailTemplate: content => `<html>${content}</html>`
 }));
+jest.mock('../models/ComplianceRefusal', () => ({ create: jest.fn(async () => ({})) }));
 jest.mock('../utils/compliance', () => {
   const actual = jest.requireActual('../utils/compliance');
   const { DEFAULT_RESTRICTED_COUNTRIES } = jest.requireActual('../utils/countries');
@@ -165,11 +166,12 @@ describe('submitting an application', () => {
     expect(mail.subject).toMatch(/candidature/);
   });
 
-  it('refuses residents of an excluded country and stores nothing', async () => {
+  it('refuses residents of an excluded country and stores nothing about them', async () => {
     const { res } = await run(controller.submitApplication, request({ data: formData({ countryOfResidence: 'SY' }) }));
 
     expect(res.statusCode).toBe(403);
     expect(res.body.code).toBe('RESTRICTED_COUNTRY');
+    expect(require('../models/ComplianceRefusal').create).toHaveBeenCalledWith({ form: 'network_application', reason: 'country', country: 'SY' });
     expect(NetworkApplication.create).not.toHaveBeenCalled();
     expect(storedFiles()).toHaveLength(0);
     expect(sendEmail).not.toHaveBeenCalled();

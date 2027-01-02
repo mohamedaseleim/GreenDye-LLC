@@ -10,7 +10,7 @@ const Trainer = require('../models/Trainer');
 const Consultant = require('../models/Consultant');
 const { audit } = require('../utils/audit');
 const { scanBuffer } = require('../utils/malwareScanner');
-const { getRestrictedCountries, sendRestrictedCountry } = require('../utils/compliance');
+const { getRestrictedCountries, refuseRestrictedCountry } = require('../utils/compliance');
 const { sendEmail } = require('../services/emailService');
 const logger = require('../utils/logger');
 const rules = require('../utils/networkApplication');
@@ -93,10 +93,10 @@ exports.submitApplication = async (req, res, next) => {
     const payload = rules.buildNetworkApplicationPayload(data);
 
     // Option (a) of the compliance policy: applications from excluded
-    // countries are refused and nothing about them is stored.
+    // countries are refused; only the refusal is counted, without personal data.
     const restricted = new Set(await getRestrictedCountries());
     if (restricted.has(payload.countryOfResidence)) {
-      return sendRestrictedCountry(res);
+      return refuseRestrictedCountry(res, { form: 'network_application', reason: 'country', country: payload.countryOfResidence });
     }
     if (payload.coverageCountries.some(code => restricted.has(code))) {
       return badRequest(res, 'coverageCountries includes a country where we do not work', 'coverageCountries');
