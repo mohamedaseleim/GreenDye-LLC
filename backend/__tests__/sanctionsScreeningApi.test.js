@@ -143,6 +143,16 @@ describe('Admin sanctions screening API', () => {
     expect(res.body.field).toBe('result');
   });
 
+  it('lets only one check run at a time, in the database too', async () => {
+    const { reserveRun } = require('../jobs/cslScreening');
+    await ScreeningRun.init();
+    const first = await reserveRun({ now: new Date() });
+    await expect(reserveRun({ now: new Date() })).rejects.toMatchObject({ statusCode: 409 });
+    // Finishing releases the lock; a finished run keeps no lock.
+    await ScreeningRun.updateOne({ _id: first._id }, { $set: { status: 'ok', finishedAt: new Date() }, $unset: { lock: '' } });
+    await expect(reserveRun({ now: new Date() })).resolves.toMatchObject({ status: 'running' });
+  });
+
   it('lists the runs of the daily check', async () => {
     await ScreeningRun.create({ startedAt: new Date(), finishedAt: new Date(), status: 'ok', listEntries: 26391, peopleChecked: 1, possibleMatches: 0, newRecords: 0 });
     const runs = await request(app).get('/api/admin/screenings/runs').set('Authorization', `Bearer ${adminToken}`).expect(200);

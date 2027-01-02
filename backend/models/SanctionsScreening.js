@@ -43,9 +43,11 @@ const screeningSchema = new mongoose.Schema({
   subjectType: { type: String, enum: SUBJECT_TYPES, required: true },
   subjectModel: { type: String, enum: Object.values(SUBJECT_MODELS), required: true },
   subject: { type: mongoose.Schema.Types.ObjectId, refPath: 'subjectModel', required: true },
+  // The form accepts up to 20 names; the daily check may keep more, for a
+  // client acting for many organizations.
   names: {
     type: [nameSchema],
-    validate: [list => list.length >= 1 && list.length <= 20, 'Give between 1 and 20 names']
+    validate: [list => list.length >= 1 && list.length <= 100, 'Give between 1 and 100 names']
   },
   source: { type: String, default: DEFAULT_SOURCE, trim: true, maxlength: 200 },
   method: { type: String, enum: METHODS, default: 'manual' },
@@ -61,7 +63,7 @@ const screeningSchema = new mongoose.Schema({
   matches: {
     type: [matchSchema],
     default: undefined,
-    validate: [list => !list || list.length <= 50, 'At most 50 matches are kept']
+    validate: [list => !list || list.length <= 500, 'At most 500 matches are kept']
   },
   screenedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   screenedAt: { type: Date, default: Date.now, required: true }

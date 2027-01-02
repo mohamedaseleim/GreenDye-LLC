@@ -11,7 +11,10 @@ describe('namesMatch', () => {
     ['Youssef Ibrahim', 'Yusuf Ebrahim'],
     ['Acme Agro LLC', 'ACME AGRO COMPANY LIMITED'],
     ['Jean Dupont', 'Jean Dupond'],
-    ['José Núñez', 'Jose Nunez']
+    ['José Núñez', 'Jose Nunez'],
+    ['Salman Salmah', 'Salman Salmin'],
+    ['Salman Salmah', 'Salmin Salman'],
+    ['Mohamed', 'Muhammad']
   ])('finds "%s" close to "%s"', (a, b) => {
     expect(match(a, b)).toBe(true);
   });
@@ -20,7 +23,8 @@ describe('namesMatch', () => {
     ['Mohamed Ali', 'Muhammad Hassan'],
     ['Sara Hassan', 'Sara'],
     ['Madonna', 'Madonna Louise'],
-    ['Acme Agro', 'Acme Steel']
+    ['Acme Agro', 'Acme Steel'],
+    ['Salman', 'Salmin']
   ])('does not find "%s" close to "%s"', (a, b) => {
     expect(match(a, b)).toBe(false);
   });

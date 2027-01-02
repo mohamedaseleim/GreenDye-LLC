@@ -9,6 +9,7 @@
 const crypto = require('crypto');
 const SanctionsScreening = require('../models/SanctionsScreening');
 const ScreeningRun = require('../models/ScreeningRun');
+const ScreeningAlert = require('../models/ScreeningAlert');
 const Trainer = require('../models/Trainer');
 const Consultant = require('../models/Consultant');
 const ConsultingProject = require('../models/ConsultingProject');
@@ -24,7 +25,11 @@ const DOWNLOAD_TIMEOUT_MS = 2 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RUN_HOUR_UTC = 3;
 const STUCK_RUN_MS = 2 * 60 * 60 * 1000;
-const ONGOING_PROJECTS = ['planning', 'awaiting_contract', 'awaiting_advance_payment', 'active', 'on_hold', 'final_review'];
+const MAX_STORED_MATCHES = 500;
+const MAX_STORED_NAMES = 100;
+const LOCK = 'csl-screening';
+// Every project status that has not ended.
+const ONGOING_PROJECTS = ['planning', 'awaiting_contract', 'awaiting_advance_payment', 'active', 'on_hold', 'final_review', 'disputed'];
 const SOURCE = 'Consolidated Screening List (trade.gov), daily automatic check';
 
 const listUrl = () => process.env.CSL_DOWNLOAD_URL || DEFAULT_LIST_URL;
@@ -104,9 +109,17 @@ const previousFindings = history => {
   return { reviewed, pending, confirmedMatch };
 };
 
-// Compares one person with the list; writes a possible_match screening when
-// something new was found.
-const checkSubject = async (subject, entries, now) => {
+// The names kept on the record: the person's own name, then the names that
+// matched (each match also says which name it was compared with).
+const namesForRecord = (subject, matches) => {
+  const matched = new Set(matches.map(match => match.searchedName));
+  const [first, ...rest] = subject.names;
+  return [first, ...rest.filter(item => matched.has(item.name))].slice(0, MAX_STORED_NAMES);
+};
+
+// Compares one person with the list; writes a possible_match screening and
+// an alert to send when something new was found.
+const checkSubject = async (subject, entries) => {
   const matches = findMatches(subject.names.map(item => item.name), entries);
   if (!matches.length) return { matches: 0, record: null };
 
@@ -118,90 +131,157 @@ const checkSubject = async (subject, entries, now) => {
   // A confirmed match already blocks everything and has been escalated.
   if (confirmedMatch) return { matches: matches.length, record: null };
   const open = matches.filter(match => !reviewed.has(match.entryId));
-  if (!open.some(match => !pending.has(match.entryId))) return { matches: matches.length, record: null };
+  const fresh = open.filter(match => !pending.has(match.entryId));
+  if (!fresh.length) return { matches: matches.length, record: null };
 
+  // New findings first, so they are kept even when there are very many.
+  const kept = [...fresh, ...open.filter(match => pending.has(match.entryId))].slice(0, MAX_STORED_MATCHES);
+  const screenedAt = new Date();
   const record = await SanctionsScreening.create({
     subjectType: subject.subjectType,
     subjectModel: SanctionsScreening.SUBJECT_MODELS[subject.subjectType],
     subject: subject.subject,
-    names: subject.names,
+    names: namesForRecord(subject, kept),
     source: SOURCE,
     method: 'automatic',
     result: 'possible_match',
-    notes: `${open.length} possible match${open.length === 1 ? '' : 'es'} on the list downloaded ${now.toISOString().slice(0, 10)}. Check each one, then record "Possible match cleared" with the reason, or "Confirmed match".`,
-    matches: open,
-    screenedAt: now
+    notes: `${open.length} possible match${open.length === 1 ? '' : 'es'} on the list downloaded ${screenedAt.toISOString().slice(0, 10)}${open.length > kept.length ? ` (the first ${kept.length} are listed)` : ''}. Check each one, then record "Possible match cleared" with the reason, or "Confirmed match".`,
+    matches: kept,
+    screenedAt
+  });
+  await ScreeningAlert.create({
+    screening: record._id,
+    subjectType: subject.subjectType,
+    subject: subject.subject,
+    name: subject.names[0].name,
+    matches: kept.length
   });
   return { matches: matches.length, record };
 };
 
-const alertAdmins = async found => {
+const PAGES = { trainer: '/admin/trainers', consultant: '/admin/consultants', client: '/admin/consultation-requests' };
+
+// Sends every alert not delivered yet in one email. Alerts that fail stay
+// and are tried again at the next run, up to ten times.
+const sendPendingAlerts = async () => {
+  const alerts = await ScreeningAlert.find({ sentAt: { $exists: false }, attempts: { $lt: ScreeningAlert.MAX_ATTEMPTS } })
+    .sort({ createdAt: 1 })
+    .limit(200)
+    .lean();
+  if (!alerts.length) return 0;
   const settings = await SystemSettings.getSettings();
   const to = process.env.COMPLIANCE_ALERT_EMAIL || settings?.general?.contactEmail;
-  if (!to) {
-    logger.warn('csl_screening.alert_not_sent', { reason: 'no recipient', people: found.length });
-    return;
-  }
+  const ids = alerts.map(alert => alert._id);
+  const failed = async reason => {
+    await ScreeningAlert.updateMany({ _id: { $in: ids } }, { $inc: { attempts: 1 }, $set: { lastError: reason.slice(0, 300) } });
+    logger.warn('csl_screening.alert_failed', { alerts: ids.length, reason });
+    return 0;
+  };
+  if (!to) return failed('No recipient: set the contact email in General settings or COMPLIANCE_ALERT_EMAIL');
+
   const base = process.env.FRONTEND_URL || '';
-  const pages = { trainer: '/admin/trainers', consultant: '/admin/consultants', client: '/admin/consultation-requests' };
-  const items = found.map(item =>
-    `<li>${escapeHtml(item.names[0].name)} (${escapeHtml(item.subjectType)}): ${item.count} possible match${item.count === 1 ? '' : 'es'} · <a href="${escapeHtml(`${base}${pages[item.subjectType]}`)}">open</a></li>`).join('');
-  const result = await sendEmail({
-    to,
-    subject: 'Possible sanctions match to review',
-    html: createEmailTemplate(`
-      <h2 style="color:#c62828;font-size:20px;margin-top:0">Possible sanctions match to review</h2>
-      <p>The daily check against the U.S. Consolidated Screening List found new possible matches:</p>
-      <ul>${items}</ul>
-      <p>Open the person's sanctions screening card, compare each listed party with the person, and record "Possible match cleared" with the reason, or "Confirmed match". Approval and contract signature stay blocked until then.</p>
-    `, { title: 'Possible sanctions match to review' })
-  });
-  if (!result?.success) logger.warn('csl_screening.alert_failed', { people: found.length });
+  const items = alerts.map(alert =>
+    `<li>${escapeHtml(alert.name)} (${escapeHtml(alert.subjectType)}): ${alert.matches} possible match${alert.matches === 1 ? '' : 'es'} · <a href="${escapeHtml(`${base}${PAGES[alert.subjectType] || '/admin'}`)}">open</a></li>`).join('');
+  let result;
+  try {
+    result = await sendEmail({
+      to,
+      subject: 'Possible sanctions match to review',
+      html: createEmailTemplate(`
+        <h2 style="color:#c62828;font-size:20px;margin-top:0">Possible sanctions match to review</h2>
+        <p>The daily check against the U.S. Consolidated Screening List found new possible matches:</p>
+        <ul>${items}</ul>
+        <p>Open the person's sanctions screening card, compare each listed party with the person, and record "Possible match cleared" with the reason, or "Confirmed match". Approval and contract signature stay blocked until then.</p>
+      `, { title: 'Possible sanctions match to review' })
+    });
+  } catch (error) {
+    return failed(error.message || 'The email could not be sent');
+  }
+  if (!result?.success) return failed(result?.error || 'The email could not be sent');
+  await ScreeningAlert.updateMany({ _id: { $in: ids } }, { $set: { sentAt: new Date() }, $inc: { attempts: 1 } });
+  return alerts.length;
 };
 
-// One run. Only one runs at a time; a run that has been "running" for two
-// hours is treated as stopped.
-const runAutomaticScreening = async ({ trigger = 'schedule', startedBy, now = new Date(), download = downloadList } = {}) => {
-  const running = await ScreeningRun.findOne({ status: 'running', startedAt: { $gte: new Date(now.getTime() - STUCK_RUN_MS) } }).lean();
-  if (running) return { skipped: true, run: running };
-  const run = await ScreeningRun.create({ startedAt: now, trigger, startedBy, status: 'running', listUrl: listUrl() });
+const conflict = message => Object.assign(new Error(message), { statusCode: 409 });
+
+// Reserves the one run that may go on at a time (the unique lock). A run
+// still "running" after two hours is marked as stopped first. A manual run
+// is refused within cooldownMs of the last run.
+const reserveRun = async ({ trigger = 'schedule', startedBy, now = new Date(), cooldownMs = 0 } = {}) => {
+  await ScreeningRun.updateMany(
+    { status: 'running', startedAt: { $lt: new Date(now.getTime() - STUCK_RUN_MS) } },
+    { $set: { status: 'failed', finishedAt: now, error: 'The run stopped before it finished' }, $unset: { lock: '' } }
+  );
+  if (cooldownMs) {
+    const recent = await ScreeningRun.findOne({ startedAt: { $gte: new Date(now.getTime() - cooldownMs) } }).lean();
+    if (recent) throw conflict('A check was started less than 10 minutes ago. Wait for it to finish.');
+  }
+  try {
+    return await ScreeningRun.create({ startedAt: now, trigger, startedBy, status: 'running', lock: LOCK, listUrl: listUrl() });
+  } catch (error) {
+    if (error.code === 11000) throw conflict('A check is already running.');
+    throw error;
+  }
+};
+
+// Does the work of a reserved run and releases the lock.
+const processRun = async (run, { download = downloadList } = {}) => {
+  let summary;
   try {
     const list = await download();
     const entries = parseList(list.data);
     const subjects = await subjectsToCheck();
     let possibleMatches = 0;
-    const found = [];
+    let newRecords = 0;
+    let failedPeople = 0;
+    let firstError = '';
     for (const subject of subjects) {
-      const result = await checkSubject(subject, entries, now);
-      possibleMatches += result.matches;
-      if (result.record) found.push({ ...subject, count: result.record.matches.length });
+      try {
+        const result = await checkSubject(subject, entries);
+        possibleMatches += result.matches;
+        if (result.record) newRecords += 1;
+      } catch (error) {
+        // One person's failure does not stop the others.
+        failedPeople += 1;
+        firstError = firstError || `${subject.subjectType} ${subject.subject}: ${error.message}`;
+        logger.error('csl_screening.person_failed', { subjectType: subject.subjectType, subject: subject.subject, message: error.message });
+      }
     }
-    const summary = {
-      status: 'ok',
-      finishedAt: new Date(),
+    summary = {
+      status: failedPeople ? 'partial' : 'ok',
       listUrl: list.url,
       listSha256: list.sha256,
       listEntries: entries.length,
-      peopleChecked: subjects.length,
+      peopleChecked: subjects.length - failedPeople,
       possibleMatches,
-      newRecords: found.length
+      newRecords,
+      failedPeople,
+      ...(firstError ? { error: firstError.slice(0, 500) } : {})
     };
-    await ScreeningRun.updateOne({ _id: run._id }, { $set: summary });
-    if (found.length) {
-      try {
-        await alertAdmins(found);
-      } catch (error) {
-        logger.warn('csl_screening.alert_failed', { message: error.message });
-      }
-    }
-    logger.info('csl_screening.finished', { peopleChecked: subjects.length, possibleMatches, newRecords: found.length });
-    return { run: { ...run.toObject(), ...summary } };
+    logger.info('csl_screening.finished', summary);
   } catch (error) {
-    const message = String(error.message || error).slice(0, 500);
-    await ScreeningRun.updateOne({ _id: run._id }, { $set: { status: 'failed', finishedAt: new Date(), error: message } });
-    logger.error('csl_screening.failed', { message });
-    return { failed: true, error: message, run: { ...run.toObject(), status: 'failed', error: message } };
+    summary = { status: 'failed', error: String(error.message || error).slice(0, 500) };
+    logger.error('csl_screening.failed', { message: summary.error });
   }
+  summary.finishedAt = new Date();
+  await ScreeningRun.updateOne({ _id: run._id }, { $set: summary, $unset: { lock: '' } });
+  try {
+    await sendPendingAlerts();
+  } catch (error) {
+    logger.warn('csl_screening.alert_failed', { message: error.message });
+  }
+  return { ...(run.toObject ? run.toObject() : run), ...summary, lock: undefined };
+};
+
+const runAutomaticScreening = async ({ trigger = 'schedule', startedBy, now = new Date(), download = downloadList } = {}) => {
+  let run;
+  try {
+    run = await reserveRun({ trigger, startedBy, now });
+  } catch (error) {
+    if (error.statusCode === 409) return { skipped: true, reason: error.message };
+    throw error;
+  }
+  return { run: await processRun(run, { download }) };
 };
 
 // Milliseconds until the next hour:00 UTC.
@@ -212,7 +292,7 @@ const msUntilHour = (hour, now = new Date()) => {
 };
 
 // Runs every day at 03:00 UTC (05:00 in Cairo), and once shortly after a
-// start if the last successful run is more than a day old. Set
+// start if the last finished run is more than a day old. Set
 // CSL_SCREENING_ENABLED=false to turn it off. Timers do not keep the
 // process alive during shutdown.
 const startCslScreeningJob = () => {
@@ -220,7 +300,7 @@ const startCslScreeningJob = () => {
   const run = () => runAutomaticScreening().catch(error => logger.error('csl_screening.failed', { message: error.message }));
   const catchUp = setTimeout(async () => {
     try {
-      const last = await ScreeningRun.findOne({ status: 'ok' }).sort({ startedAt: -1 }).lean();
+      const last = await ScreeningRun.findOne({ status: { $in: ['ok', 'partial'] } }).sort({ startedAt: -1 }).lean();
       if (!last || Date.now() - new Date(last.startedAt).getTime() > DAY_MS) await run();
     } catch (error) {
       logger.error('csl_screening.failed', { message: error.message });
@@ -237,11 +317,15 @@ const startCslScreeningJob = () => {
 
 module.exports = {
   DEFAULT_LIST_URL,
+  ONGOING_PROJECTS,
   checkSubject,
   downloadList,
   msUntilHour,
   previousFindings,
+  processRun,
+  reserveRun,
   runAutomaticScreening,
+  sendPendingAlerts,
   startCslScreeningJob,
   subjectsToCheck
 };

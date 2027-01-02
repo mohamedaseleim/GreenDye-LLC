@@ -238,7 +238,7 @@ const SanctionsScreeningCard = ({ subjectType, subjectId, defaultNames = [] }) =
           <FormControl component="fieldset" sx={{ display: 'block', mb: 1 }}>
             <FormLabel component="legend">Result</FormLabel>
             <RadioGroup value={form.result} onChange={e => setForm(current => ({ ...current, result: e.target.value }))}>
-              {MANUAL_RESULTS.map(value => (
+              {MANUAL_RESULTS.filter(value => value !== 'no_match' || status?.code !== 'SCREENING_REVIEW').map(value => (
                 <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={RESULT_LABELS[value]} />
               ))}
             </RadioGroup>

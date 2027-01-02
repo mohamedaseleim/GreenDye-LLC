@@ -12,17 +12,22 @@ const runSchema = new mongoose.Schema({
   finishedAt: Date,
   trigger: { type: String, enum: ['schedule', 'manual'], default: 'schedule' },
   startedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  status: { type: String, enum: ['running', 'ok', 'failed'], default: 'running' },
+  status: { type: String, enum: ['running', 'ok', 'partial', 'failed'], default: 'running' },
+  // Set only while the run is going on: the unique index below lets one
+  // run at a time hold it.
+  lock: String,
   listUrl: String,
   listSha256: String,
   listEntries: Number,
   peopleChecked: Number,
   possibleMatches: Number,
   newRecords: Number,
+  failedPeople: Number,
   error: { type: String, maxlength: 500 }
 }, { collection: 'screeningruns', versionKey: false });
 
 runSchema.index({ startedAt: -1 });
+runSchema.index({ lock: 1 }, { unique: true, partialFilterExpression: { lock: { $exists: true } } });
 runSchema.index({ finishedAt: 1 }, { expireAfterSeconds: TEN_YEARS_SECONDS });
 
 const ScreeningRun = mongoose.model('ScreeningRun', runSchema);

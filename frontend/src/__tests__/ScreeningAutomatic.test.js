@@ -86,7 +86,9 @@ describe('SanctionsScreeningCard with a possible match from the daily check', ()
     expect(screen.getByText('ALI, Muhammad · Individual · SDN · SDGT (compared with "Mohamed Ali")')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Record a screening' }));
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    // A possible match needs a reasoned answer: cleared or confirmed, not "no match".
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByLabelText('No match')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Possible match found by the daily check')).not.toBeInTheDocument();
   });
 });

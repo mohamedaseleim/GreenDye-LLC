@@ -9,7 +9,7 @@ const formatDateTime = value => (value
   ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   : '');
 const errorText = err => err?.response?.data?.message || err?.message || 'Something went wrong';
-export const STATUS_LABELS = { ok: 'Done', failed: 'Failed', running: 'Running' };
+export const STATUS_LABELS = { ok: 'Done', partial: 'Done, some people could not be checked', failed: 'Failed', running: 'Running' };
 
 const ScreeningRuns = () => {
   const [runs, setRuns] = useState(null);

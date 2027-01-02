@@ -89,21 +89,27 @@ const jaroWinkler = (a, b) => {
 const SIMILAR = 0.92;
 const wordsMatch = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && jaroWinkler(a, b) >= SIMILAR);
 
-// Whether every word of the shorter name matches a different word of the
-// longer one. Names of one word must be identical.
+// Whether every word of the shorter name can be paired with a different
+// word of the longer one (a bipartite matching, so word order never
+// matters). Names of one word must be identical, after the common spelling.
 const namesMatch = (first, second) => {
   if (!first.length || !second.length) return false;
   if (first.length === 1 || second.length === 1) {
-    return first.length === second.length && wordsMatch(first[0], second[0]);
+    return first.length === second.length && first[0] === second[0];
   }
   const [short, long] = first.length <= second.length ? [first, second] : [second, first];
-  const used = new Array(long.length).fill(false);
-  return short.every(word => {
-    const index = long.findIndex((other, i) => !used[i] && wordsMatch(word, other));
-    if (index === -1) return false;
-    used[index] = true;
-    return true;
+  const pairs = short.map(word => long.map((other, j) => (wordsMatch(word, other) ? j : -1)).filter(j => j >= 0));
+  const owner = new Array(long.length).fill(-1);
+  const assign = (i, seen) => pairs[i].some(j => {
+    if (seen[j]) return false;
+    seen[j] = true;
+    if (owner[j] === -1 || assign(owner[j], seen)) {
+      owner[j] = i;
+      return true;
+    }
+    return false;
   });
+  return short.every((_, i) => assign(i, new Array(long.length).fill(false)));
 };
 
 const altNamesOf = entry => {
@@ -149,7 +155,7 @@ const parseList = data => {
 
 // The entries that may be one of these names (each searched name keeps
 // the first listed name it matched).
-const findMatches = (searchedNames, entries, limit = 50) => {
+const findMatches = (searchedNames, entries, limit = 1000) => {
   const searched = searchedNames
     .map(name => ({ name, words: tokens(name) }))
     .filter(item => item.words.length);
