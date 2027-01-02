@@ -118,3 +118,19 @@ describe('pruneBackups', () => {
     expect(left).not.toContain(`${names[0]}.sha256`);
   });
 });
+
+describe('offsite status', () => {
+  const write = (folder, value) => fs.writeFileSync(path.join(folder, backup.OFFSITE_STATUS), typeof value === 'string' ? value : JSON.stringify(value));
+
+  it('reads the last run of the Google Drive copy, and says when it is older than two days', async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'offsite-status-'));
+    expect(await backup.readOffsiteStatus(folder)).toBeNull();
+    write(folder, { ok: true, finishedAt: '2027-01-02T03:00:10Z', message: 'copied to Google Drive', databaseCopies: 12, latestDatabaseCopy: 'backup-auto-x.zip', keepDays: 90 });
+    const now = Date.parse('2027-01-03T10:00:00Z');
+    expect(await backup.readOffsiteStatus(folder, now)).toMatchObject({ ok: true, databaseCopies: 12, keepDays: 90, stale: false, finishedAt: '2027-01-02T03:00:10.000Z' });
+    expect((await backup.readOffsiteStatus(folder, now + 3 * 24 * 3600 * 1000)).stale).toBe(true);
+    write(folder, '{not json');
+    expect(await backup.readOffsiteStatus(folder)).toBeNull();
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+});
