@@ -16,11 +16,15 @@ const {
   regenerateApiKey,
   getApiKeyUsage,
   testEmailTemplate,
-  getPublicSettings
+  getPublicSettings,
+  getPublicTexts,
+  getTexts,
+  updateText
 } = require('../controllers/systemSettingsController');
 
 // Public route
 router.get('/public', getPublicSettings);
+router.get('/texts/public', getPublicTexts);
 
 // Admin-only routes
 router.use(protect);
@@ -38,6 +42,8 @@ router.post('/email-templates/test', testEmailTemplate);
 
 // Notification settings
 router.put('/alerts', updateAlertSettings);
+router.get('/texts', getTexts);
+router.put('/texts/:key', updateText);
 
 // Localization settings
 router.put('/localization', updateLocalizationSettings);

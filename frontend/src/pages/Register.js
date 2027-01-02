@@ -17,7 +17,7 @@ const Register = () => {
     setLoading(true);
     const result = await register(formData);
     if (result.success) {
-      toast.success('Registration successful!');
+      toast.success(t('reg_success'));
       navigate('/dashboard');
     } else {
       toast.error(result.message);

@@ -2,9 +2,11 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Container, Typography, Box, Button } from '@mui/material';
 import { Home as HomeIcon, Search } from '@mui/icons-material';
+import { useTranslation } from 'react-i18next';
 
 const NotFound = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   return (
     <Container>
@@ -28,12 +30,11 @@ const NotFound = () => {
         >
           404
         </Typography>
-        <Typography variant="h4" gutterBottom>
-          Page Not Found
+        <Typography variant="h4" component="h1" gutterBottom>
+          {t('nf_title')}
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: '600px' }}>
-          Sorry, the page you are looking for doesn't exist or has been moved.
-          Please check the URL or navigate back to the homepage.
+          {t('nf_text')}
         </Typography>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
           <Button
@@ -42,7 +43,7 @@ const NotFound = () => {
             onClick={() => navigate('/')}
             size="large"
           >
-            Go to Homepage
+            {t('nf_home')}
           </Button>
           <Button
             variant="outlined"
@@ -50,7 +51,7 @@ const NotFound = () => {
             onClick={() => navigate('/services')}
             size="large"
           >
-            Consulting Services
+            {t('nf_services')}
           </Button>
         </Box>
       </Box>

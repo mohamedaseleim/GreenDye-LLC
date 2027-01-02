@@ -10,6 +10,7 @@ import {
   Paper
 } from '@mui/material';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTranslation } from 'react-i18next';
 import apiClient from '../services/apiClient';
 import { toast } from 'react-toastify';
 
@@ -34,6 +35,7 @@ const DynamicPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { language } = useLanguage();
+  const { t } = useTranslation();
   const [page, setPage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -98,7 +100,7 @@ const DynamicPage = () => {
       
       // Only show toast for non-404 errors
       if (err.response?.status !== 404) {
-        toast.error('Failed to load page');
+        toast.error(t('dp_loadFailed'));
       }
     } finally {
       setLoading(false);
@@ -220,7 +222,7 @@ const DynamicPage = () => {
       <Container maxWidth="lg" sx={{ py: 8, textAlign: 'center' }}>
         <CircularProgress />
         <Typography variant="body1" sx={{ mt: 2 }}>
-          Loading page...
+          {t('dp_loading')}
         </Typography>
       </Container>
     );
@@ -229,11 +231,11 @@ const DynamicPage = () => {
   if (error || !page) {
     return (
       <Container maxWidth="lg" sx={{ py: 8, textAlign: 'center' }}>
-        <Typography variant="h4" gutterBottom>
-          Page Not Found
+        <Typography variant="h4" component="h1" gutterBottom>
+          {t('dp_notFoundTitle')}
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-          The page you are looking for does not exist or has been removed.
+          {t('dp_notFoundText')}
         </Typography>
         <Box>
           <button 
@@ -248,7 +250,7 @@ const DynamicPage = () => {
               fontSize: '16px'
             }}
           >
-            Go to Home
+            {t('dp_home')}
           </button>
         </Box>
       </Container>

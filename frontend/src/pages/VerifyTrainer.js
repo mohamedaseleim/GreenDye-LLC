@@ -18,11 +18,15 @@ import {
   Divider,
 } from '@mui/material';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Search, Person, Verified, School } from '@mui/icons-material';
 import apiClient from '../services/apiClient';
 import { formatDate } from '../utils/dateFormat';
+import { localized } from '../utils/localizedContent';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
-// "under_review" → "Under review", "verified" → "Verified".
+// "under_review" → "Under review", "verified" → "Verified" (English; the
+// page shows the vt_status_* text of the visitor's language).
 export const statusLabel = status => {
   if (!status) return 'Unknown';
   const text = String(status).replace(/_/g, ' ');
@@ -44,6 +48,9 @@ export const consultantView = (data = {}, status) => ({
 });
 
 const VerifyTrainer = () => {
+  const { t, i18n } = useTranslation();
+  const { general } = useSiteSettings();
+  const status = value => t(`vt_status_${value || 'unknown'}`, { defaultValue: statusLabel(value) });
   const { trainerId: urlTrainerParam, consultantId: urlConsultantId } = useParams();
   const urlTrainerId = urlTrainerParam || urlConsultantId;
   const [searchParams] = useSearchParams();
@@ -68,7 +75,7 @@ const VerifyTrainer = () => {
     
     const id = trainerId.trim();
     if (!id) {
-      setError('Please enter a trainer or consultant ID');
+      setError(t('vt_enterId'));
       return;
     }
     // Consultant IDs start with CO-; everything else is looked up as a trainer.
@@ -90,10 +97,10 @@ const VerifyTrainer = () => {
       setVerified(response.data.verified);
       
       if (!response.data.verified) {
-        setError(response.data.message);
+        setError(t('vt_notVerified', { status: status(response.data.status) }));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Not found or verification failed');
+      setError(t(err.response?.status === 404 ? 'vt_notFound' : 'vt_failed'));
       setVerified(false);
     } finally {
       setLoading(false);
@@ -118,28 +125,18 @@ const VerifyTrainer = () => {
     }
   };
 
-  const getTitle = (title) => {
-    if (typeof title === 'object' && title !== null) {
-      return title.en || title.ar || title.fr || 'Professional Trainer';
-    }
-    return title || 'Professional Trainer';
-  };
-
-  const getBio = (bio) => {
-    if (typeof bio === 'object' && bio !== null) {
-      return bio.en || bio.ar || bio.fr || '';
-    }
-    return bio || '';
-  };
+  // Titles and biographies may be written in several languages.
+  const getTitle = title => localized(title, i18n.language) || t('vt_defaultTitle');
+  const getBio = bio => localized(bio, i18n.language) || '';
 
   return (
     <Container maxWidth="md">
       <Box sx={{ py: 4 }}>
         <Typography variant="h3" gutterBottom align="center">
-          Consultant/Trainer Verification
+          {t('vt_title')}
         </Typography>
         <Typography variant="body1" color="text.secondary" align="center" sx={{ mb: 4 }}>
-          Enter a trainer or consultant ID, or scan a QR code, to verify their credentials
+          {t('vt_intro')}
         </Typography>
 
         {/* Search Form */}
@@ -148,8 +145,9 @@ const VerifyTrainer = () => {
             <Grid item xs={12} sm={9}>
               <TextField
                 fullWidth
-                label="Trainer or consultant ID"
-                placeholder="e.g., TR-ABC123 or CO-ABC12345"
+                label={t('vt_idLabel')}
+                placeholder={t('vt_idPlaceholder')}
+                inputProps={{ dir: 'ltr' }}
                 value={trainerId}
                 onChange={(e) => setTrainerId(e.target.value)}
                 disabled={loading}
@@ -164,7 +162,7 @@ const VerifyTrainer = () => {
                 sx={{ height: '56px' }}
                 startIcon={loading ? <CircularProgress size={20} /> : <Search />}
               >
-                Verify
+                {t('vt_verify')}
               </Button>
             </Grid>
           </Grid>
@@ -200,7 +198,7 @@ const VerifyTrainer = () => {
                   )}
                 </Avatar>
                 <Chip
-                  label={statusLabel(trainer.verificationStatus)}
+                  label={status(trainer.verificationStatus)}
                   color={getStatusColor(trainer.verificationStatus)}
                   size="large"
                   sx={{ fontSize: '1.1rem', py: 2, px: 3 }}
@@ -213,17 +211,17 @@ const VerifyTrainer = () => {
                 {/* Trainer ID */}
                 <Grid item xs={12} sm={6}>
                   <Typography variant="subtitle2" color="text.secondary">
-                    {trainer.kind === 'consultant' ? 'Consultant ID' : 'Trainer ID'}
+                    {trainer.kind === 'consultant' ? t('vt_consultantId') : t('vt_trainerId')}
                   </Typography>
                   <Typography variant="body1" fontWeight="medium">
-                    {trainer.trainerId || 'N/A'}
+                    {trainer.trainerId || t('vc_notAvailable')}
                   </Typography>
                 </Grid>
 
                 {trainer.accreditationNumber && (
                   <Grid item xs={12} sm={6}>
                     <Typography variant="subtitle2" color="text.secondary">
-                      Accreditation number
+                      {t('vt_accreditationNumber')}
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
                       {trainer.accreditationNumber}
@@ -234,7 +232,7 @@ const VerifyTrainer = () => {
                 {trainer.accreditationExpiryDate && (
                   <Grid item xs={12} sm={6}>
                     <Typography variant="subtitle2" color="text.secondary">
-                      Valid until
+                      {t('vt_validUntil')}
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
                       {formatDate(trainer.accreditationExpiryDate, { dateOnly: true })}
@@ -245,17 +243,17 @@ const VerifyTrainer = () => {
                 {/* Full Name */}
                 <Grid item xs={12} sm={6}>
                   <Typography variant="subtitle2" color="text.secondary">
-                    Full Name
+                    {t('vt_fullName')}
                   </Typography>
                   <Typography variant="body1" fontWeight="medium">
-                    {trainer.fullName || 'N/A'}
+                    {trainer.fullName || t('vc_notAvailable')}
                   </Typography>
                 </Grid>
 
                 {/* Title */}
                 <Grid item xs={12}>
                   <Typography variant="subtitle2" color="text.secondary">
-                    Professional Title
+                    {t('vt_professionalTitle')}
                   </Typography>
                   <Typography variant="body1" fontWeight="medium">
                     {getTitle(trainer.title)}
@@ -266,7 +264,7 @@ const VerifyTrainer = () => {
                 {getBio(trainer.bio) && (
                   <Grid item xs={12}>
                     <Typography variant="subtitle2" color="text.secondary">
-                      Biography
+                      {t('vt_biography')}
                     </Typography>
                     <Typography variant="body1" paragraph>
                       {getBio(trainer.bio)}
@@ -278,7 +276,7 @@ const VerifyTrainer = () => {
                 {trainer.expertise && trainer.expertise.length > 0 && (
                   <Grid item xs={12}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                      Areas of Expertise
+                      {t('vt_expertise')}
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       {trainer.expertise.map((exp, index) => (
@@ -292,10 +290,10 @@ const VerifyTrainer = () => {
                 {trainer.experience && (
                   <Grid item xs={12} sm={6}>
                     <Typography variant="subtitle2" color="text.secondary">
-                      Years of Experience
+                      {t('vt_experience')}
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
-                      {trainer.experience} years
+                      {t('vt_years', { value: trainer.experience })}
                     </Typography>
                   </Grid>
                 )}
@@ -304,7 +302,7 @@ const VerifyTrainer = () => {
                 {trainer.verificationDate && (
                   <Grid item xs={12} sm={6}>
                     <Typography variant="subtitle2" color="text.secondary">
-                      Verified On
+                      {t('vt_verifiedOn')}
                     </Typography>
                     <Typography variant="body1" fontWeight="medium">
                       {formatDate(trainer.verificationDate)}
@@ -318,7 +316,7 @@ const VerifyTrainer = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                       <School color="primary" />
                       <Typography variant="subtitle1" fontWeight="medium">
-                        Qualifications
+                        {t('vt_qualifications')}
                       </Typography>
                     </Box>
                     <List>
@@ -342,7 +340,7 @@ const VerifyTrainer = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                       <Verified color="primary" />
                       <Typography variant="subtitle1" fontWeight="medium">
-                        Certifications
+                        {t('vt_certifications')}
                       </Typography>
                     </Box>
                     <List>
@@ -364,7 +362,7 @@ const VerifyTrainer = () => {
                 {trainer.languages && trainer.languages.length > 0 && (
                   <Grid item xs={12}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                      Languages
+                      {t('vt_languages')}
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       {trainer.languages.map((lang, index) => (
@@ -396,10 +394,10 @@ const VerifyTrainer = () => {
                 >
                   <Verified sx={{ color: 'success.dark', fontSize: 40, mb: 1 }} />
                   <Typography variant="h6" color="success.dark">
-                    Verified Trainer
+                    {t('vt_verifiedBadge')}
                   </Typography>
                   <Typography variant="body2" color="success.dark">
-                    This trainer has been verified and approved by GreenDye for Training and Consultancy
+                    {t('vt_verifiedBadgeText', { siteName: general.siteName })}
                   </Typography>
                 </Box>
               )}

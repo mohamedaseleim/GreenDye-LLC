@@ -147,6 +147,8 @@ const adminService = {
   publishNewsletter: id => request('post', `${ADMIN_URL}/email-marketing/newsletters/${id}/publish`, {}),
 
   getSettings: () => request('get', `${BASE_URL}/api/settings`),
+  getSiteTexts: () => request('get', `${BASE_URL}/api/settings/texts`),
+  updateSiteText: (key, texts) => request('put', `${BASE_URL}/api/settings/texts/${encodeURIComponent(key)}`, texts),
   updateGeneralSettings: data => request('put', `${BASE_URL}/api/settings/general`, data),
   updateEmailTemplates: data => request('put', `${BASE_URL}/api/settings/email-templates`, data),
   testEmailTemplate: data => request('post', `${BASE_URL}/api/settings/email-templates/test`, data),
