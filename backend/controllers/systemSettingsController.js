@@ -12,6 +12,7 @@ const { catalog, validateOverrides, SAMPLE_VALUES, LANGUAGES, TEMPLATES } = requ
 const { sendEmail } = require('../services/emailService');
 const { buildTemplateEmail } = require('../services/templateEmail');
 const { loadSiteSettings, clearSiteSettingsCache } = require('../services/siteSettings');
+const siteTexts = require('../utils/siteTexts');
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_PATTERN = /^https?:\/\/[\w.-]+\.[\w.-]+(:\d+)?(\/[\w\-._~:/?#[\]@!$&'()*+,;=%]*)?$/i;
@@ -298,6 +299,49 @@ exports.updateComplianceSettings = asyncHandler(async (req, res) => {
     review,
     message: 'Compliance settings updated successfully'
   });
+});
+
+// ---- Site texts ----
+// The administrator's replacements for the site's texts (Site texts in the
+// dashboard). The site reads those of the visitor's language.
+
+// @desc    The replaced texts of one language
+// @route   GET /api/settings/texts/public?lang=ar
+// @access  Public
+exports.getPublicTexts = asyncHandler(async (req, res) => {
+  const language = siteTexts.LANGUAGES.includes(req.query.lang) ? req.query.lang : 'en';
+  const settings = await SystemSettings.findOne().select('texts').lean();
+  res.set('Cache-Control', 'public, max-age=60');
+  res.status(200).json({ success: true, language, data: siteTexts.textsFor(settings?.texts, language) });
+});
+
+// @desc    All replaced texts, and the keys that cannot be replaced
+// @route   GET /api/settings/texts
+// @access  Private/Admin
+exports.getTexts = asyncHandler(async (req, res) => {
+  const settings = await SystemSettings.getSettings();
+  res.status(200).json({ success: true, data: settings.texts || {}, locked: siteTexts.lockedKeys() });
+});
+
+// @desc    Replace (or restore) one text in English, Arabic and French
+// @route   PUT /api/settings/texts/:key
+// @access  Private/Admin
+// Body: { en, ar, fr }; an empty or missing language keeps the original.
+exports.updateText = asyncHandler(async (req, res) => {
+  const { key } = req.params;
+  const { value, error } = siteTexts.validateTexts(key, req.body || {});
+  if (error) fail(res, error, error.startsWith('Unknown text') ? 404 : 400);
+  const settings = await SystemSettings.getSettings();
+  const before = settings.texts?.[key] || null;
+  const empty = Object.keys(value).length === 0;
+  await SystemSettings.updateOne(
+    { _id: settings._id },
+    empty
+      ? { $unset: { [`texts.${key}`]: '' }, $set: { updatedBy: req.user._id, updatedAt: new Date() } }
+      : { $set: { [`texts.${key}`]: value, updatedBy: req.user._id, updatedAt: new Date() } }
+  );
+  await record(req, 'settings.update_text', settings._id, { key, texts: before }, { key, texts: empty ? null : value });
+  res.status(200).json({ success: true, key, data: empty ? null : value, message: empty ? 'The original text is used again' : 'Text saved' });
 });
 
 // ---- Partner API keys ----

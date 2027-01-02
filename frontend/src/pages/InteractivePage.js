@@ -29,6 +29,7 @@ import {
 import {
   useLanguage
 } from '../contexts/LanguageContext';
+import { useTranslation } from 'react-i18next';
 
 import InteractivePreview from
   '../components/InteractivePreview';
@@ -114,6 +115,8 @@ const InteractivePage = () => {
     language
   } = useLanguage();
 
+  const { t } = useTranslation();
+
   const [
     page,
     setPage
@@ -177,12 +180,8 @@ const InteractivePage = () => {
 
           setError(
             status === 404
-              ? 'Interactive page not found'
-              : (
-                requestError?.response
-                  ?.data?.message
-                || 'Unable to load interactive page'
-              )
+              ? 'ip_notFound'
+              : 'ip_loadFailed'
           );
         }
       } finally {
@@ -273,7 +272,7 @@ const InteractivePage = () => {
             mt: 2
           }}
         >
-          Loading interactive page...
+          {t('ip_loading')}
         </Typography>
       </Container>
     );
@@ -300,10 +299,7 @@ const InteractivePage = () => {
               mb: 3
             }}
           >
-            {
-              error
-              || 'Interactive page not found'
-            }
+            {t(error || 'ip_notFound')}
           </Alert>
 
           <Button
@@ -311,7 +307,7 @@ const InteractivePage = () => {
             to="/"
             variant="contained"
           >
-            Go to Home
+            {t('dp_home')}
           </Button>
         </Paper>
       </Container>

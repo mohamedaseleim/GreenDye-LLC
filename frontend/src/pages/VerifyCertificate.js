@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Container, 
-  Typography, 
-  Box, 
-  TextField, 
-  Button, 
-  Card, 
+import {
+  Container,
+  Typography,
+  Box,
+  TextField,
+  Button,
+  Card,
   CardContent,
   Alert,
   CircularProgress,
@@ -13,15 +13,45 @@ import {
   Chip
 } from '@mui/material';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import apiClient from '../services/apiClient';
 import { QRCodeSVG } from 'qrcode.react';
 import { formatDate as formatCalendarDate } from '../utils/dateFormat';
+import { localized } from '../utils/localizedContent';
+
+// active is shown as "Valid"; the others by their own name.
+const STATUS_COLORS = { active: 'success', expired: 'warning', revoked: 'error' };
+
+// The fields of a certificate, in the order shown: [field, text key, width,
+// how the value is written].
+const FIELDS = [
+  ['certificateId', 'vc_certificateId', 6],
+  ['recipientName', 'vc_recipientName', 6],
+  ['country', 'vc_country', 4],
+  ['nationalIdMasked', 'vc_nationalId', 4],
+  ['passportNumberMasked', 'vc_passportNumber', 4],
+  ['credentialTitle', 'vc_credentialTitle', 12, 'localized'],
+  ['certificateLevel', 'vc_certificateLevel', 6],
+  ['grade', 'vc_grade', 6],
+  ['score', 'vc_score', 6, 'score'],
+  ['status', 'vc_status', 6, 'status'],
+  ['assessorName', 'vc_assessor', 6],
+  ['scheme', 'vc_scheme', 6],
+  ['heldOn', 'vc_heldOn', 6, 'date'],
+  ['duration', 'vc_duration', 6, 'hours'],
+  ['heldIn', 'vc_heldIn', 6],
+  ['completionDate', 'vc_completionDate', 6, 'date'],
+  ['issueDate', 'vc_issueDate', 6, 'date'],
+  ['expiryDate', 'vc_expiryDate', 6, 'date'],
+  ['issuedBy', 'vc_issuedBy', 6]
+];
 
 const VerifyCertificate = () => {
+  const { t, i18n } = useTranslation();
   const { certificateId: urlCertificateId } = useParams();
   const [searchParams] = useSearchParams();
   const qrCertificateId = searchParams.get('id');
-  
+
   const [certificateId, setCertificateId] = useState(urlCertificateId || qrCertificateId || '');
   const [certificate, setCertificate] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -36,12 +66,13 @@ const VerifyCertificate = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlCertificateId, qrCertificateId]);
 
+  const statusText = status => t(`vc_status_${status || 'unknown'}`, { defaultValue: status || t('vc_status_unknown') });
 
   const handleVerify = async (e) => {
     if (e) e.preventDefault();
-    
+
     if (!certificateId.trim()) {
-      setError('Please enter a certificate ID');
+      setError('vc_enterId');
       return;
     }
 
@@ -51,375 +82,117 @@ const VerifyCertificate = () => {
     setVerified(null);
 
     try {
-      // Get verification token from URL query parameters if available
-      const verificationUrl = `/verify/certificate/${encodeURIComponent(certificateId.trim())}`;
-      
-      const response = await apiClient.get(verificationUrl);
-      
+      const response = await apiClient.get(`/verify/certificate/${encodeURIComponent(certificateId.trim())}`);
       setCertificate({ ...response.data.data, status: response.data.status });
       setVerified(Boolean(response.data.verified));
-      
-      if (!response.data.verified) {
-        setError(response.data.message);
-      }
+      if (!response.data.verified) setError(`vc_notValid_${response.data.status || 'unknown'}`);
     } catch (err) {
-      setError(err.response?.data?.message || 'Certificate not found or verification failed');
+      setError(err.response?.status === 404 ? 'vc_notFound' : 'vc_failed');
       setVerified(false);
     } finally {
       setLoading(false);
     }
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    // Issue, completion and expiry dates are calendar dates.
-    return formatCalendarDate(dateString, { dateOnly: true });
-  };
+  // Issue, completion and expiry dates are calendar dates.
+  const formatDate = value => (value ? formatCalendarDate(value, { dateOnly: true }) : t('vc_notAvailable'));
 
-  const getStatusColor = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'valid':
-        return 'success';
-      case 'revoked':
-        return 'error';
-      case 'invalid':
-        return 'warning';
-      default:
-        return 'default';
-    }
+  const valueOf = (field, kind) => {
+    const value = certificate[field];
+    if (kind === 'localized') return localized(value, i18n.language) || t('vc_notAvailable');
+    if (kind === 'date') return formatDate(value);
+    if (kind === 'score') return `${value}%`;
+    if (kind === 'hours') return t('vc_hours', { value });
+    if (kind === 'status') return statusText(value);
+    return value;
   };
-
-  const getCredentialTitle = (credentialTitle) => {
-    if (typeof credentialTitle === 'object' && credentialTitle !== null) {
-      return credentialTitle.en || credentialTitle.ar || credentialTitle.fr || 'N/A';
-    }
-    return credentialTitle || 'N/A';
-  };
+  const shown = ([field, , , kind]) => (
+    field === 'certificateId' || field === 'status'
+      ? true
+      : kind === 'score' ? certificate[field] != null : Boolean(certificate[field])
+  );
 
   return (
     <Container maxWidth="md">
       <Box sx={{ py: 4 }}>
-        <Typography variant="h3" gutterBottom align="center">
-          Certificate Verification
+        <Typography variant="h3" component="h1" gutterBottom align="center">
+          {t('vc_title')}
         </Typography>
         <Typography variant="body1" color="text.secondary" align="center" sx={{ mb: 4 }}>
-          Enter a Certificate ID or scan a QR code to verify a certificate
+          {t('vc_intro')}
         </Typography>
 
-        {/* Search Form */}
         <Box component="form" onSubmit={handleVerify} sx={{ mb: 4 }}>
           <Grid container spacing={2}>
             <Grid item xs={12} sm={9}>
               <TextField
                 fullWidth
-                label="Certificate ID"
-                placeholder="e.g., CERT-A1B2C3D4E5F6478890ABCDEF12345678"
+                label={t('vc_certificateId')}
+                placeholder={t('vc_idPlaceholder')}
                 value={certificateId}
                 onChange={(e) => setCertificateId(e.target.value)}
                 disabled={loading}
+                inputProps={{ dir: 'ltr' }}
               />
             </Grid>
             <Grid item xs={12} sm={3}>
-              <Button
-                fullWidth
-                variant="contained"
-                type="submit"
-                disabled={loading}
-                sx={{ height: '56px' }}
-              >
-                {loading ? <CircularProgress size={24} /> : 'Verify'}
+              <Button fullWidth variant="contained" type="submit" disabled={loading} sx={{ height: '56px' }}>
+                {loading ? <CircularProgress size={24} /> : t('vc_verify')}
               </Button>
             </Grid>
           </Grid>
         </Box>
 
-        {/* Error Message */}
-        {error && verified === false && (
+        {error && (verified === false || error === 'vc_enterId') && (
           <Alert severity={certificate ? 'warning' : 'error'} sx={{ mb: 3 }}>
-            {error}
+            {t(error)}
           </Alert>
         )}
 
-        {/* Certificate Details */}
         {certificate && (
           <Card elevation={3}>
             <CardContent>
               <Box sx={{ mb: 3, textAlign: 'center' }}>
-                <Chip 
-                  label={certificate.status || 'Unknown'} 
-                  color={getStatusColor(certificate.status)}
+                <Chip
+                  label={statusText(certificate.status)}
+                  color={STATUS_COLORS[certificate.status] || 'default'}
                   size="large"
                   sx={{ fontSize: '1.1rem', py: 2, px: 3 }}
                 />
               </Box>
 
               <Grid container spacing={3}>
-                {/* Certificate ID */}
-                <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2" color="text.secondary">
-                    Certificate ID
-                  </Typography>
-                  <Typography variant="body1" fontWeight="medium">
-                    {certificate.certificateId || 'N/A'}
-                  </Typography>
-                </Grid>
-
-                {/* Recipient Name */}
-                {certificate.recipientName && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Recipient Name
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.recipientName}
+                {FIELDS.filter(shown).map(([field, key, width, kind]) => (
+                  <Grid item xs={12} sm={width} key={field}>
+                    <Typography variant="subtitle2" color="text.secondary">{t(key)}</Typography>
+                    <Typography variant="body1" fontWeight="medium" dir={field === 'certificateId' ? 'ltr' : 'auto'}>
+                      {valueOf(field, kind) || t('vc_notAvailable')}
                     </Typography>
                   </Grid>
-                )}
+                ))}
 
-                  {/* Optional holder identity */}
-                  {certificate.country && (
-                    <Grid item xs={12} sm={4}>
-                      <Typography
-                        variant="subtitle2"
-                        color="text.secondary"
-                      >
-                        Country
-                      </Typography>
-                      <Typography
-                        variant="body1"
-                        fontWeight="medium"
-                      >
-                        {certificate.country}
-                      </Typography>
-                    </Grid>
-                  )}
-
-                  {certificate.nationalIdMasked && (
-                    <Grid item xs={12} sm={4}>
-                      <Typography
-                        variant="subtitle2"
-                        color="text.secondary"
-                      >
-                        National ID
-                      </Typography>
-                      <Typography
-                        variant="body1"
-                        fontWeight="medium"
-                      >
-                        {certificate.nationalIdMasked}
-                      </Typography>
-                    </Grid>
-                  )}
-
-                  {certificate.passportNumberMasked && (
-                    <Grid item xs={12} sm={4}>
-                      <Typography
-                        variant="subtitle2"
-                        color="text.secondary"
-                      >
-                        Passport Number
-                      </Typography>
-                      <Typography
-                        variant="body1"
-                        fontWeight="medium"
-                      >
-                        {certificate.passportNumberMasked}
-                      </Typography>
-                    </Grid>
-                  )}
-
-                {/* Credential or Program Title */}
-                {certificate.credentialTitle && (
-                  <Grid item xs={12}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Credential or Program Title
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {getCredentialTitle(certificate.credentialTitle)}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Certificate Level */}
-                {certificate.certificateLevel && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Certificate Level
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.certificateLevel}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Grade */}
-                {certificate.grade && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Grade
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.grade}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Score */}
-                {certificate.score != null && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Score
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.score}%
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Status */}
-                <Grid item xs={12} sm={6}>
-                  <Typography variant="subtitle2" color="text.secondary">
-                    Status
-                  </Typography>
-                  <Typography variant="body1" fontWeight="medium">
-                    {certificate.status || 'N/A'}
-                  </Typography>
-                </Grid>
-
-                {/* Trainer / Assessor */}
-                {certificate.assessorName && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Trainer / Assessor
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.assessorName}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Scheme */}
-                {certificate.scheme && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Scheme
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.scheme}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Held On */}
-                {certificate.heldOn && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Held On
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {formatDate(certificate.heldOn)}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Duration */}
-                {certificate.duration && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Duration
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.duration} hours
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Held in */}
-                {certificate.heldIn && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Held in
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.heldIn}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Completion Date */}
-                {certificate.completionDate && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Completion Date
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {formatDate(certificate.completionDate)}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Issue Date */}
-                {certificate.issueDate && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Issue Date
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {formatDate(certificate.issueDate)}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Expiry Date */}
-                {certificate.expiryDate && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Expiry Date
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {formatDate(certificate.expiryDate)}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Issued By */}
-                {certificate.issuedBy && (
-                  <Grid item xs={12} sm={6}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Issued by
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {certificate.issuedBy}
-                    </Typography>
-                  </Grid>
-                )}
-
-                {/* Revoked Information */}
                 {certificate.isRevoked && (
-                  <>
-                    <Grid item xs={12}>
-                      <Alert severity="error">
-                        This certificate has been revoked
-                        {certificate.revokedDate && ` on ${formatDate(certificate.revokedDate)}`}
-                        {certificate.revokedReason && `. Reason: ${certificate.revokedReason}`}
-                      </Alert>
-                    </Grid>
-                  </>
+                  <Grid item xs={12}>
+                    <Alert severity="error">
+                      {t('vc_revoked')}
+                      {certificate.revokedDate && ` ${t('vc_revokedOn', { date: formatDate(certificate.revokedDate) })}`}
+                      {certificate.revokedReason && ` ${t('vc_revokedReason', { reason: certificate.revokedReason })}`}
+                    </Alert>
+                  </Grid>
                 )}
               </Grid>
 
-              {/* QR Code Display */}
               {certificate.verificationUrl && verified && (
                 <Box sx={{ mt: 3, textAlign: 'center' }}>
                   <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                    Certificate QR Code
+                    {t('vc_qrCode')}
                   </Typography>
                   <QRCodeSVG
                     value={certificate.verificationUrl}
                     size={168}
                     level="H"
                     marginSize={2}
-                    title="Official certificate verification QR code"
+                    title={t('vc_qrTitle')}
                   />
                 </Box>
               )}

@@ -67,6 +67,15 @@ const SystemSettingsSchema = new mongoose.Schema({
     default: () => ({})
   },
 
+  // The administrator's replacements for the site's texts, by key and
+  // language ({ heroTitle: { ar: '...' } }); utils/siteTexts.js checks them.
+  // Each key is saved on its own ($set texts.<key>), so two edits at once
+  // do not overwrite each other.
+  texts: {
+    type: mongoose.Schema.Types.Mixed,
+    default: () => ({})
+  },
+
   // Emails about the site's activity: which events email the administrator,
   // to which address (empty: the contact email of General), in which
   // language, and whether users get their notifications by email.

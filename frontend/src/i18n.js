@@ -7,6 +7,9 @@ import { initReactI18next } from 'react-i18next';
 // loaded only when chosen, so visitors do not download the languages they do
 // not read.
 import enTranslation from './locales/en/translation.json';
+import { applyTextOverrides, loadTextOverrides, rememberBaseTexts } from './services/textOverrides';
+
+rememberBaseTexts('en', enTranslation);
 
 const LOADERS = {
   ar: () => import('./locales/ar/translation.json'),
@@ -20,7 +23,11 @@ export const lazyTranslations = {
   read(language, namespace, callback) {
     const load = LOADERS[language];
     if (!load || namespace !== 'translation') return callback(null, {});
-    return load().then(module => callback(null, module.default || module), error => callback(error, null));
+    return load().then(module => {
+      const texts = module.default || module;
+      rememberBaseTexts(language, texts);
+      callback(null, texts);
+    }, error => callback(error, null));
   }
 };
 
@@ -51,7 +58,15 @@ export const i18nReady = i18n
     },
     // A language switched to later is a few kilobytes away: show the
     // current text until it arrives instead of suspending the page.
-    react: { useSuspense: false }
+    // Components show again when texts are added (a language that arrives
+    // later, or the administrator's replacements).
+    react: { useSuspense: false, bindI18nStore: 'added' }
   });
+
+// The administrator's replacements (Site texts) for the language shown.
+i18nReady.then(() => loadTextOverrides(i18n.language));
+i18n.on('languageChanged', language => { loadTextOverrides(language); });
+
+export { applyTextOverrides };
 
 export default i18n;

@@ -6,7 +6,7 @@ import apiClient from '../services/apiClient';
 import { useTranslation } from 'react-i18next'; // استيراد useTranslation لدعم تعدد اللغات
 
 const AnnouncementBanner = ({ userRole = 'all' }) => {
-  const { i18n } = useTranslation(); // الحصول على كائن i18n لمعرفة اللغة الحالية
+  const { i18n, t } = useTranslation(); // الحصول على كائن i18n لمعرفة اللغة الحالية
   const [announcements, setAnnouncements] = useState([]);
   const [closedAnnouncements, setClosedAnnouncements] = useState([]);
 
@@ -83,7 +83,7 @@ const AnnouncementBanner = ({ userRole = 'all' }) => {
             action={
               announcement.dismissible && (
                 <IconButton
-                  aria-label="close"
+                  aria-label={t('close')}
                   color="inherit"
                   size="small"
                   onClick={() => handleClose(announcement._id)}
