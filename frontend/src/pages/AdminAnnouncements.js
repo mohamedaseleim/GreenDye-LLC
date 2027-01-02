@@ -36,6 +36,7 @@ import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { formatDate } from '../utils/dateFormat';
 
 const AdminAnnouncements = () => {
   const { user } = useAuth();
@@ -239,10 +240,10 @@ const AdminAnnouncements = () => {
                     />
                   </TableCell>
                   <TableCell>
-                    {new Date(announcement.startDate).toLocaleDateString()}
+                    {formatDate(announcement.startDate, { dateOnly: true })}
                   </TableCell>
                   <TableCell>
-                    {announcement.endDate ? new Date(announcement.endDate).toLocaleDateString() : '-'}
+                    {announcement.endDate ? formatDate(announcement.endDate, { dateOnly: true }) : '-'}
                   </TableCell>
                   <TableCell align="right">
                     <IconButton

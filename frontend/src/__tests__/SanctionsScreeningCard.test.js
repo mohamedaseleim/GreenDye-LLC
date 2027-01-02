@@ -26,7 +26,7 @@ describe('statusText', () => {
     expect(statusText(null).label).toBe('Not screened');
     expect(statusText({ code: 'SCREENING_MATCH' }).color).toBe('error');
     expect(statusText({ code: 'SCREENING_EXPIRED', validDays: 30 }).label).toBe('Older than 30 days: screen again');
-    expect(statusText({ code: 'SCREENING_CLEAR', validUntil: '2027-02-01T10:00:00Z' }).label).toBe('Clear until 1 Feb 2027');
+    expect(statusText({ code: 'SCREENING_CLEAR', validUntil: '2027-02-01T10:00:00Z' }).label).toBe('Clear until Feb 1, 2027');
   });
 });
 
@@ -66,7 +66,7 @@ describe('SanctionsScreeningCard', () => {
       result: 'no_match'
     });
     expect(sent.get('evidence')).toBe(file);
-    expect(await screen.findByText('Clear until 1 Feb 2027')).toBeInTheDocument();
+    expect(await screen.findByText('Clear until Feb 1, 2027')).toBeInTheDocument();
     expect(screen.getByText('Screening recorded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'evidence' })).toBeInTheDocument();
   });
@@ -116,7 +116,7 @@ describe('SanctionsScreeningCard after saving', () => {
     renderCard();
     fireEvent.click(await screen.findByRole('button', { name: 'Show older records' }));
     await waitFor(() => expect(adminService.getScreenings).toHaveBeenLastCalledWith('trainer', 't1', 2));
-    expect(await screen.findByText(/10 Dec 2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/Dec 10, 2026/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show older records' })).not.toBeInTheDocument();
   });
 });

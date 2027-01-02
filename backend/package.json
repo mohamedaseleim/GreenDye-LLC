@@ -20,7 +20,8 @@
     "migrate:credentials": "node scripts/migrate-certificate-credentials.js",
     "migrate:credential-references": "node scripts/migrate-credential-references.js",
     "test:legacy": "jest --config jest.legacy.config.js --runInBand",
-    "db:compliance-indexes": "node scripts/ensure-compliance-indexes.js"
+    "db:compliance-indexes": "node scripts/ensure-compliance-indexes.js",
+    "db:api-key-indexes": "node scripts/ensure-api-key-indexes.js"
   },
   "keywords": [
     "consulting",

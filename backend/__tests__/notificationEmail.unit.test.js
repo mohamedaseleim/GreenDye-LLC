@@ -3,7 +3,7 @@ jest.mock('firebase-admin/app', () => ({ getApps: () => [], initializeApp: jest.
 const mockSendEach = jest.fn();
 jest.mock('firebase-admin/messaging', () => ({ getMessaging: () => ({ sendEachForMulticast: mockSendEach }) }));
 
-const { notificationEmailHtml } = require('../controllers/notificationController');
+const { notificationEmailHtml, buildNotificationEmail } = require('../controllers/notificationController');
 
 describe('notification email', () => {
   const base = { buttonText: 'View Details', language: 'en' };
@@ -32,6 +32,15 @@ describe('notification email', () => {
     const unsafe = notificationEmailHtml({ ...base, title: 't', message: 'm', link: 'javascript:alert(1)' });
     expect(unsafe).not.toContain('href=');
     expect(unsafe).not.toContain('View Details');
+  });
+
+  it('uses the administrator template for the subject, the HTML and the plain text alike', () => {
+    const overrides = { notification: { en: { subject: 'Update: {{title}}', body: '{{message}}\n\nThanks, {{siteName}}', button: 'Open' } } };
+    const email = buildNotificationEmail({ title: 'Milestone', message: 'Report ready', link: '/projects/1', language: 'en', overrides, siteName: 'GreenDye' });
+    expect(email.subject).toBe('Update: Milestone');
+    expect(email.html).toContain('Thanks, GreenDye');
+    expect(email.text).toContain('Thanks, GreenDye');
+    expect(email.text).toContain('Open: https://consulting.greendye.org/projects/1');
   });
 
   it('writes Arabic right to left', () => {

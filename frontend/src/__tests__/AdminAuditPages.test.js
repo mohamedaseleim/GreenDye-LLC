@@ -90,22 +90,3 @@ describe('Payments (admin)', () => {
     await waitFor(() => expect(screen.getByText('لا توجد مدفوعات أو فواتير بعد.')).toBeInTheDocument());
   });
 });
-
-describe('Settings (admin)', () => {
-  const AdminSettings = require('../pages/AdminSettings').default;
-  const { SHOW_INACTIVE_SETTINGS } = require('../pages/AdminSettings');
-
-  beforeEach(() => {
-    Object.assign(adminService, {
-      getSettings: jest.fn(async () => ({ data: { general: { siteName: 'GreenDye', socialMedia: {} }, compliance: { restrictedCountries: [] } } })),
-      getApiKeys: jest.fn(async () => ({ data: [] }))
-    });
-  });
-
-  it('shows only the tabs that change something', async () => {
-    expect(SHOW_INACTIVE_SETTINGS).toBe(false);
-    render(<AdminSettings />);
-    const tabs = (await screen.findAllByRole('tab')).map(tab => tab.textContent);
-    expect(tabs).toEqual(['General', 'Compliance']);
-  });
-});

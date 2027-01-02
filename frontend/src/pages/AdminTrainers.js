@@ -53,6 +53,7 @@ import adminService from '../services/adminService';
 import SanctionsScreeningCard from '../components/SanctionsScreeningCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { formatDate } from '../utils/dateFormat';
 
 const AdminTrainers = () => {
   const { user } = useAuth();
@@ -1188,7 +1189,7 @@ const AdminTrainers = () => {
                   <TableBody>
                     {trainerPayouts.map((payout) => (
                       <TableRow key={payout._id}>
-                        <TableCell>{new Date(payout.createdAt).toLocaleDateString()}</TableCell>
+                        <TableCell>{formatDate(payout.createdAt)}</TableCell>
                         <TableCell>${payout.amount.toFixed(2)}</TableCell>
                         <TableCell>{payout.payoutMethod}</TableCell>
                         <TableCell>
@@ -1233,7 +1234,7 @@ const AdminTrainers = () => {
                   <TableBody>
                     {trainerEarnings.map((earning) => (
                       <TableRow key={earning._id}>
-                        <TableCell>{new Date(earning.createdAt).toLocaleDateString()}</TableCell>
+                        <TableCell>{formatDate(earning.createdAt)}</TableCell>
                         <TableCell>{earning.description}</TableCell>
                         <TableCell>${earning.grossAmount.toFixed(2)}</TableCell>
                         <TableCell>{earning.commissionRate}% (${earning.commissionAmount.toFixed(2)})</TableCell>

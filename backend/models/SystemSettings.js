@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { DEFAULT_RESTRICTED_COUNTRIES } = require('../utils/countries');
+const { CURRENCIES } = require('../utils/currencies');
 
 const SystemSettingsSchema = new mongoose.Schema({
   // General Site Settings
@@ -14,13 +15,18 @@ const SystemSettingsSchema = new mongoose.Schema({
       default: 'Training and consultancy services, professional accreditation, and project delivery',
       trim: true
     },
+    // Optional images shown in the site's header and browser tab. Empty: the
+    // built-in mark and favicon. The old defaults pointed to files that
+    // never existed, and are read as empty (see generalFor).
     siteLogo: {
       type: String,
-      default: '/uploads/logo.png'
+      default: '',
+      trim: true
     },
     favicon: {
       type: String,
-      default: '/uploads/favicon.ico'
+      default: '',
+      trim: true
     },
     contactEmail: {
       type: String,
@@ -37,6 +43,12 @@ const SystemSettingsSchema = new mongoose.Schema({
       default: '',
       trim: true
     },
+    // True once General has been saved with the contact details: from then
+    // on the copies left in Content settings are no longer read.
+    contactDetailsSaved: {
+      type: Boolean,
+      default: false
+    },
     socialMedia: {
       facebook: { type: String, default: '' },
       twitter: { type: String, default: '' },
@@ -46,73 +58,33 @@ const SystemSettingsSchema = new mongoose.Schema({
     }
   },
 
-  // Email Template Settings
-  emailTemplates: {
-    welcome: {
-      subject: {
-        type: String,
-        default: 'Welcome to {{siteName}}'
-      },
-      body: {
-        type: String,
-        default: 'Hello {{userName}}, welcome to {{siteName}}!'
-      }
-    },
-    passwordReset: {
-      subject: {
-        type: String,
-        default: 'Password Reset Request'
-      },
-      body: {
-        type: String,
-        default: 'Hi {{userName}}, click here to reset your password: {{resetLink}}'
-      }
-    },
-    serviceEngagement: {
-      subject: {
-        type: String,
-        default: 'Service Engagement Confirmation'
-      },
-      body: {
-        type: String,
-        default: 'Your engagement {{engagementName}} has been confirmed'
-      }
-    },
-    certificateIssued: {
-      subject: {
-        type: String,
-        default: 'Certificate Issued'
-      },
-      body: {
-        type: String,
-        default: 'Your verified credential {{credentialTitle}} is ready.'
-      }
+  // The administrator's texts for the site's emails, by template and
+  // language ({ passwordReset: { ar: { subject, body, button } } }). What is
+  // missing uses the defaults of utils/emailTemplates.js, which also checks
+  // what is saved here.
+  emails: {
+    type: mongoose.Schema.Types.Mixed,
+    default: () => ({})
+  },
+
+  // Emails about the site's activity: which events email the administrator,
+  // to which address (empty: the contact email of General), in which
+  // language, and whether users get their notifications by email.
+  alerts: {
+    adminEmail: { type: String, default: '', trim: true, lowercase: true },
+    language: { type: String, enum: ['', 'en', 'ar', 'fr'], default: '' },
+    userNotificationEmails: { type: Boolean, default: true },
+    events: {
+      consultationRequest: { type: Boolean, default: true },
+      contactMessage: { type: Boolean, default: true },
+      publicInquiry: { type: Boolean, default: true },
+      networkApplication: { type: Boolean, default: true }
     }
   },
 
-  // Notification Settings
-  notifications: {
-    emailEnabled: {
-      type: Boolean,
-      default: true
-    },
-    pushEnabled: {
-      type: Boolean,
-      default: true
-    },
-    smsEnabled: {
-      type: Boolean,
-      default: false
-    },
-    defaultPreferences: {
-      courseUpdates: { type: Boolean, default: true },
-      announcements: { type: Boolean, default: true },
-      promotions: { type: Boolean, default: false },
-      newsletter: { type: Boolean, default: true }
-    }
-  },
-
-  // Currency and Language Settings
+  // Languages, currencies and dates of the site. Currencies are checked in
+  // code (localizationFor) rather than by the schema, so a value saved by an
+  // older version (for example NGN) cannot block saving other settings.
   localization: {
     defaultLanguage: {
       type: String,
@@ -125,59 +97,25 @@ const SystemSettingsSchema = new mongoose.Schema({
     },
     defaultCurrency: {
       type: String,
-      enum: ['USD', 'EUR', 'EGP', 'SAR', 'NGN'],
       default: 'USD'
     },
     availableCurrencies: {
       type: [String],
-      default: ['USD', 'EUR', 'EGP', 'SAR', 'NGN']
+      default: () => [...CURRENCIES]
     },
-    timezone: {
+    // 'auto': each language's usual format; or one fixed format for all.
+    dateStyle: {
       type: String,
-      default: 'UTC'
+      enum: ['auto', 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'],
+      default: 'auto'
     },
-    dateFormat: {
+    // Empty: each visitor's own time zone; or an IANA zone for everyone.
+    timeZone: {
       type: String,
-      enum: ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'],
-      default: 'MM/DD/YYYY'
+      default: '',
+      trim: true
     }
   },
-
-  // API Key Management
-  apiKeys: [{
-    name: {
-      type: String,
-      required: true,
-      trim: true
-    },
-    key: {
-      type: String,
-      required: true,
-      unique: true
-    },
-    description: {
-      type: String,
-      trim: true
-    },
-    isActive: {
-      type: Boolean,
-      default: true
-    },
-    permissions: {
-      type: [String],
-      default: ['read']
-    },
-    lastUsed: {
-      type: Date
-    },
-    createdAt: {
-      type: Date,
-      default: Date.now
-    },
-    expiresAt: {
-      type: Date
-    }
-  }],
 
   // Compliance policy: countries the company does not serve (ISO 3166-1
   // alpha-2 codes), checked on the server by the public forms.
@@ -258,11 +196,13 @@ SystemSettingsSchema.statics.updateSettings = async function(updates, userId, { 
   if (updates.general) {
     settings.general = deepMerge(settings.general.toObject(), updates.general);
   }
-  if (updates.emailTemplates) {
-    settings.emailTemplates = deepMerge(settings.emailTemplates.toObject(), updates.emailTemplates);
+  if (updates.emails) {
+    // Replaced as a whole: the dashboard sends every saved text.
+    settings.emails = updates.emails;
+    settings.markModified('emails');
   }
-  if (updates.notifications) {
-    settings.notifications = deepMerge(settings.notifications.toObject(), updates.notifications);
+  if (updates.alerts) {
+    settings.alerts = deepMerge(settings.alerts?.toObject ? settings.alerts.toObject() : (settings.alerts || {}), updates.alerts);
   }
   if (updates.localization) {
     settings.localization = deepMerge(settings.localization.toObject(), updates.localization);
@@ -281,4 +221,76 @@ SystemSettingsSchema.statics.updateSettings = async function(updates, userId, { 
   return settings;
 };
 
-module.exports = mongoose.model('SystemSettings', SystemSettingsSchema);
+const LEGACY_IMAGES = new Set(['/uploads/logo.png', '/uploads/favicon.ico']);
+const ALERT_EVENTS = ['consultationRequest', 'contactMessage', 'publicInquiry', 'networkApplication'];
+const DEFAULT_ALERTS = {
+  adminEmail: '',
+  language: '',
+  userNotificationEmails: true,
+  events: Object.fromEntries(ALERT_EVENTS.map(event => [event, true]))
+};
+
+const plain = value => (value && typeof value.toObject === 'function' ? value.toObject() : (value || {}));
+
+// General settings as the site uses them. contactPage holds the contact
+// details and links saved before they moved here from Content settings;
+// they are used until the same field is saved in General.
+SystemSettingsSchema.statics.generalFor = (settings, contactPage = {}) => {
+  const general = plain(settings?.general);
+  // Until General is saved with them, the contact details are the ones
+  // visitors saw (Content settings), then General's own ones only, empty
+  // values included.
+  const saved = Boolean(general.contactDetailsSaved);
+  const legacy = saved ? {} : plain(contactPage);
+  const text = value => String(value || '').trim();
+  const pick = (own, old) => (saved ? text(own) : (text(old) || text(own)));
+  const social = plain(general.socialMedia);
+  const oldSocial = plain(legacy.socialMedia);
+  return {
+    siteName: text(general.siteName) || 'GreenDye for Training and Consultancy',
+    siteDescription: text(general.siteDescription),
+    siteLogo: LEGACY_IMAGES.has(text(general.siteLogo)) ? '' : text(general.siteLogo),
+    favicon: LEGACY_IMAGES.has(text(general.favicon)) ? '' : text(general.favicon),
+    contactEmail: pick(general.contactEmail, legacy.email),
+    contactPhone: pick(general.contactPhone, legacy.phone),
+    contactAddress: pick(general.contactAddress, legacy.address),
+    socialMedia: Object.fromEntries(['facebook', 'twitter', 'linkedin', 'instagram', 'youtube']
+      .map(network => [network, pick(social[network], oldSocial[network])]))
+  };
+};
+
+SystemSettingsSchema.statics.localizationFor = settings => {
+  const saved = plain(settings?.localization);
+  const languages = ['en', 'ar', 'fr'];
+  const defaultLanguage = languages.includes(saved.defaultLanguage) ? saved.defaultLanguage : 'en';
+  let availableLanguages = (Array.isArray(saved.availableLanguages) ? saved.availableLanguages : languages).filter(code => languages.includes(code));
+  if (!availableLanguages.includes(defaultLanguage)) availableLanguages = [defaultLanguage, ...availableLanguages];
+  const defaultCurrency = CURRENCIES.includes(saved.defaultCurrency) ? saved.defaultCurrency : 'USD';
+  let availableCurrencies = (Array.isArray(saved.availableCurrencies) ? saved.availableCurrencies : CURRENCIES).filter(code => CURRENCIES.includes(code));
+  if (!availableCurrencies.includes(defaultCurrency)) availableCurrencies = [defaultCurrency, ...availableCurrencies];
+  return {
+    defaultLanguage,
+    availableLanguages: languages.filter(code => availableLanguages.includes(code)),
+    defaultCurrency,
+    availableCurrencies: CURRENCIES.filter(code => availableCurrencies.includes(code)),
+    dateStyle: ['auto', 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'].includes(saved.dateStyle) ? saved.dateStyle : 'auto',
+    timeZone: String(saved.timeZone || '').trim()
+  };
+};
+
+SystemSettingsSchema.statics.alertSettings = settings => {
+  const saved = plain(settings?.alerts);
+  const events = plain(saved.events);
+  return {
+    adminEmail: String(saved.adminEmail || '').trim(),
+    language: ['en', 'ar', 'fr'].includes(saved.language) ? saved.language : '',
+    userNotificationEmails: saved.userNotificationEmails !== false,
+    events: Object.fromEntries(ALERT_EVENTS.map(event => [event, events[event] !== false]))
+  };
+};
+
+const SystemSettings = mongoose.model('SystemSettings', SystemSettingsSchema);
+SystemSettings.ALERT_EVENTS = ALERT_EVENTS;
+SystemSettings.DEFAULT_ALERTS = DEFAULT_ALERTS;
+
+module.exports = SystemSettings;

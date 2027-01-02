@@ -3,23 +3,38 @@ import React, { useEffect, useState } from 'react';
 import apiClient from '../services/apiClient';
 import { Container, Typography, Paper, Stack, TextField, Button, Alert, MenuItem, Chip } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
 const BASE = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 const cfg = () => ({ headers: { Authorization: `Bearer ${getAccessToken()}` } });
-// The currencies the site prices and invoices in.
+// The currencies the site prices and invoices in; Settings > Localization
+// chooses which of them are offered, and the default one.
 export const CURRENCIES = ['USD', 'EUR', 'EGP', 'SAR', 'AED', 'GBP'];
 const EMPTY = { consultationRequest: '', title: '', executiveSummary: '', methodology: '', subtotal: '', taxRate: '0', discount: '0', currency: 'USD' };
 const message = e => e.response?.data?.message || e.message;
 
 export default function AdminProposals() {
   const { t } = useTranslation();
+  const { localization } = useSiteSettings();
+  const currencies = CURRENCIES.filter(code => (localization.availableCurrencies || CURRENCIES).includes(code));
+  const emptyForm = () => ({ ...EMPTY, currency: localization.defaultCurrency || 'USD' });
   const [items, setItems] = useState([]);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState(EMPTY);
-  const set = key => e => setForm({ ...form, [key]: e.target.value });
+  const [form, setForm] = useState(emptyForm);
+  const [currencyPicked, setCurrencyPicked] = useState(false);
+  const set = key => e => {
+    if (key === 'currency') setCurrencyPicked(true);
+    setForm({ ...form, [key]: e.target.value });
+  };
+  // The settings can arrive after the page: the default currency follows
+  // them until the administrator picks one.
+  const defaultCurrency = localization.defaultCurrency || 'USD';
+  useEffect(() => {
+    if (!currencyPicked) setForm(current => ({ ...current, currency: defaultCurrency }));
+  }, [defaultCurrency, currencyPicked]);
 
   const load = () => Promise.all([
     apiClient.get(`${BASE}/api/consulting-operations/proposals`, cfg()),
@@ -80,7 +95,7 @@ export default function AdminProposals() {
           <TextField label={t('proposalTaxRate')} type="number" inputProps={{ min: 0, max: 100, step: '0.01' }} value={form.taxRate} onChange={set('taxRate')} />
           <TextField label={t('proposalDiscount')} type="number" inputProps={{ min: 0, step: '0.01' }} value={form.discount} onChange={set('discount')} />
           <TextField select label={t('proposalCurrency')} value={form.currency} onChange={set('currency')} sx={{ minWidth: 120 }}>
-            {CURRENCIES.map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+            {(currencies.includes(form.currency) ? currencies : [...currencies, form.currency]).map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}
           </TextField>
         </Stack>
         <Button type="submit" variant="contained" disabled={saving || !requests.length}>{t('saveProposal')}</Button>

@@ -1,11 +1,12 @@
 const logger = require('../utils/logger');
 const Notification = require('../models/Notification');
 const NotificationPreferences = require('../models/NotificationPreferences');
-const nodemailer = require('nodemailer');
 const { initializeApp, cert, getApps } = require('firebase-admin/app');
 const { getMessaging } = require('firebase-admin/messaging');
-const { createEmailTemplate } = require('../services/emailService');
+const { createEmailTemplate, sendEmail } = require('../services/emailService');
 const { escapeHtml } = require('../utils/html');
+const { renderEmail } = require('../utils/emailTemplates');
+const { loadSiteSettings, DEFAULT_SITE_NAME } = require('../services/siteSettings');
 
 // Only http(s) links are placed in emails. A site path such as "/projects/1"
 // becomes a full address on the site.
@@ -21,24 +22,21 @@ const emailLink = link => {
   }
 };
 
-// The notification email. Title and message are plain text, so they are
-// escaped rather than inserted as markup.
-const notificationEmailHtml = ({ title, message, link, buttonText, language }) => {
+// The notification email (template "notification" of Settings > Email
+// templates). Title and message are plain text, so they are escaped rather
+// than inserted as markup; only http(s) links get a button.
+// Rendered once, so the subject, the HTML and the plain text all follow the
+// administrator's template.
+const buildNotificationEmail = ({ title, message, link, language, overrides, siteName = DEFAULT_SITE_NAME }) => {
   const href = emailLink(link);
-  const dir = language === 'ar' ? 'rtl' : 'ltr';
-  const button = href
-    ? `<p><a class="button" href="${escapeHtml(href)}">${escapeHtml(buttonText)}</a></p>`
-    : '';
-  const content = `
-    <div dir="${dir}">
-      <h2 style="color:#2e7d32;font-size:20px;margin-top:0">${escapeHtml(title)}</h2>
-      <p style="white-space:pre-line">${escapeHtml(message)}</p>
-      ${button}
-      <hr style="border:none;border-top:1px solid #eeeeee">
-      <p style="font-size:12px;color:#666666">This is an automated message from GreenDye for Training and Consultancy. Please do not reply.</p>
-    </div>`;
-  return createEmailTemplate(content, { title: escapeHtml(title) });
+  const email = renderEmail('notification', language, { title, message, siteName }, { overrides, link: href || undefined });
+  return {
+    subject: email.subject,
+    html: createEmailTemplate(email.html, { title: escapeHtml(email.subject), language: email.language, siteName }),
+    text: email.text
+  };
 };
+const notificationEmailHtml = options => buildNotificationEmail(options).html;
 
 // Initialize Firebase Admin for push notifications
 // (modular API: firebase-admin 14 removed the old admin.* namespace).
@@ -54,17 +52,6 @@ const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token'
 ]);
-
-// Create email transporter
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: process.env.SMTP_PORT,
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASSWORD
-  }
-});
 
 // @desc    Get user notifications
 // @route   GET /api/notifications
@@ -288,6 +275,9 @@ exports.createNotification = async (req, res, _next) => {
 // Helper function to send email notification
 async function sendEmailNotification(notification) {
   try {
+    const site = await loadSiteSettings();
+    // Settings > Notifications can turn notification emails off for everyone.
+    if (site.connected && site.alerts?.userNotificationEmails === false) return;
     const user = await require('../models/User').findById(notification.user);
     if (!user || !user.email) return;
 
@@ -297,27 +287,20 @@ async function sendEmailNotification(notification) {
     }
     if (!preferences.emailEnabled) return;
 
-    const language = preferences.preferredLanguage || user.preferredLanguage || 'en';
+    const language = preferences.preferredLanguage || user.preferredLanguage || user.language || site.defaultLanguage || 'en';
     const emailTitle = notification.title.get(language) || notification.title.get('en');
     const emailMessage = notification.message.get(language) || notification.message.get('en');
-    const buttonText = language === 'ar' ? 'عرض التفاصيل' : 'View Details';
 
-    const htmlOutput = notificationEmailHtml({
+    const email = buildNotificationEmail({
       title: emailTitle,
       message: emailMessage,
       link: notification.link,
-      buttonText,
-      language
+      language,
+      overrides: site.emails,
+      siteName: site.siteName
     });
-
-    const mailOptions = {
-      from: `"GreenDye for Training and Consultancy" <${process.env.SMTP_USER}>`,
-      to: user.email,
-      subject: emailTitle,
-      html: htmlOutput
-    };
-
-    await transporter.sendMail(mailOptions);
+    const result = await sendEmail({ to: user.email, ...email, fromName: site.siteName });
+    if (!result.success) return;
     notification.emailSent = true;
     notification.emailSentAt = Date.now();
     await notification.save();
@@ -389,4 +372,5 @@ exports.createNotificationUtil = async (userId, type, titleObj, messageObj, data
   }
 };
 exports.notificationEmailHtml = notificationEmailHtml;
+exports.buildNotificationEmail = buildNotificationEmail;
 exports.sendPushNotification = sendPushNotification;

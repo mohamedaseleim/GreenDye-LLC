@@ -21,6 +21,7 @@ import {
   Typography
 } from '@mui/material';
 import adminService from '../services/adminService';
+import { formatDate as formatDay, formatDateTime as formatDayAndTime } from '../utils/dateFormat';
 
 export const CSL_SEARCH_URL = 'https://www.trade.gov/data-visualization/csl-search';
 export const RESULT_LABELS = { no_match: 'No match', cleared: 'Possible match cleared', match: 'Confirmed match', possible_match: 'Possible match found by the daily check' };
@@ -30,12 +31,8 @@ export const ROLE_LABELS = { person: 'Person', alias: 'Other name', entity: 'Org
 const ACCEPTED = 'application/pdf,image/jpeg,image/png';
 const MAX_BYTES = 5 * 1024 * 1024;
 
-const formatDate = value => (value
-  ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  : '');
-const formatDateTime = value => (value
-  ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  : '');
+const formatDate = value => (value ? formatDay(value) : '');
+const formatDateTime = value => (value ? formatDayAndTime(value) : '');
 const errorText = err => err?.response?.data?.message || err?.message || 'Something went wrong';
 
 // What the latest screening means for approval or signature.

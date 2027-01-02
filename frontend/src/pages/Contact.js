@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '../services/apiClient';
 import { getCurrentLang } from '../utils/contentHelpers';
 import { localized } from '../utils/localizedContent';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
 // The server answers in English; show the visitor a message in their
 // own language, picked from the status code and the reason given.
@@ -58,6 +59,7 @@ const Contact = () => {
   const [loading, setLoading] = useState(false);
   const [contentLoading, setContentLoading] = useState(true);
   const [content, setContent] = useState(null);
+  const { general } = useSiteSettings();
 
   useEffect(() => {
     fetchContent();
@@ -70,26 +72,9 @@ const Contact = () => {
       setContent(response.data.data);
     } catch (error) {
       reportError('frontend.error', error);
-      // Fall back to default content if fetch fails
-      setContent({
-        contactPage: {
-          email: 'info@greendye.org',
-          phone: '+20 123 456 7890',
-          address: 'Cairo, Egypt',
-          officeHours: {
-            en: 'Sunday - Thursday: 9:00 AM - 6:00 PM',
-            ar: 'الأحد - الخميس: 9:00 صباحًا - 6:00 مساءً',
-            fr: 'Dimanche - Jeudi: 9h00 - 18h00',
-          },
-        },
-        socialMedia: {
-          facebook: '',
-          twitter: '',
-          linkedin: '',
-          instagram: '',
-          youtube: '',
-        },
-      });
+      // Without the page texts only the office hours are missing; the
+      // contact details come from the site settings.
+      setContent({ contactPage: {} });
     } finally {
       setContentLoading(false);
     }
@@ -126,11 +111,13 @@ const Contact = () => {
   }
 
   const currentLang = getCurrentLang(i18n);
-  const email = content?.contactPage?.email || 'info@greendye.org';
-  const phone = content?.contactPage?.phone || '+20 123 456 7890';
-  const address = content?.contactPage?.address || 'Cairo, Egypt';
+  // Contact details and links: Settings > General. Office hours: Content
+  // settings > Contact page.
+  const email = general.contactEmail;
+  const phone = general.contactPhone;
+  const address = general.contactAddress;
   const officeHours = localized(content?.contactPage?.officeHours, currentLang);
-  const socialMedia = content?.socialMedia || {};
+  const socialMedia = general.socialMedia || {};
 
   const contactInfo = [
     {
@@ -143,7 +130,7 @@ const Contact = () => {
       icon: <Phone fontSize="large" />,
       title: t('ct_phone'),
       content: phone,
-      link: `tel:${phone.replace(/\s/g, '')}`,
+      link: `tel:${String(phone || '').replace(/[^\d+]/g, '')}`,
     },
     {
       icon: <LocationOn fontSize="large" />,
@@ -151,7 +138,7 @@ const Contact = () => {
       content: address,
       link: null,
     },
-  ];
+  ].filter(info => info.content);
 
   const socialLinks = [
     { name: 'Facebook', icon: <Facebook />, url: socialMedia.facebook },
@@ -287,14 +274,14 @@ const Contact = () => {
             ))}
 
             {/* Office Hours */}
-            <Box sx={{ mt: 4, p: 3, bgcolor: 'grey.50', borderRadius: 1 }}>
+            {officeHours && <Box sx={{ mt: 4, p: 3, bgcolor: 'grey.50', borderRadius: 1 }}>
               <Typography variant="h6" component="h3" gutterBottom>
                 {t('ct_hours')}
               </Typography>
               <Typography variant="body2" color="text.secondary" style={{ whiteSpace: 'pre-line' }}>
                 {officeHours}
               </Typography>
-            </Box>
+            </Box>}
 
             {/* Social Media Links */}
             {socialLinks.length > 0 && (

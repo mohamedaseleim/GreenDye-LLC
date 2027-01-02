@@ -45,6 +45,7 @@ import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { formatDate } from '../utils/dateFormat';
 
 const AdminCertificates = () => {
   const { user } = useAuth();
@@ -647,7 +648,7 @@ const fetchCertificates = async (pageOverride) => {
                   </TableCell>
                   <TableCell>{cert.grade}</TableCell>
                   <TableCell>
-                    {new Date(cert.issueDate).toLocaleDateString()}
+                    {formatDate(cert.issueDate, { dateOnly: true })}
                   </TableCell>
                   <TableCell>
                     {cert.isRevoked ? (

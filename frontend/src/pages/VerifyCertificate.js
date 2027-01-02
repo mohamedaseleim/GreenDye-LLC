@@ -15,6 +15,7 @@ import {
 import { useParams, useSearchParams } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { QRCodeSVG } from 'qrcode.react';
+import { formatDate as formatCalendarDate } from '../utils/dateFormat';
 
 const VerifyCertificate = () => {
   const { certificateId: urlCertificateId } = useParams();
@@ -71,11 +72,8 @@ const VerifyCertificate = () => {
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
+    // Issue, completion and expiry dates are calendar dates.
+    return formatCalendarDate(dateString, { dateOnly: true });
   };
 
   const getStatusColor = (status) => {

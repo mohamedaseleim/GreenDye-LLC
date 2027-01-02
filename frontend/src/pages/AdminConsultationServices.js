@@ -29,6 +29,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 import { localized } from '../utils/localizedContent';
 import {
   createConsultationService,
@@ -110,6 +111,7 @@ const toggleArrayValue = (values, value) =>
 
 export default function AdminConsultationServices() {
   const { t } = useTranslation();
+  const { localization } = useSiteSettings();
   const { language } = useLanguage();
 
   const [items, setItems] = useState([]);
@@ -153,7 +155,7 @@ export default function AdminConsultationServices() {
 
   const openCreate = () => {
     setEditingId('');
-    setForm(emptyForm);
+    setForm({ ...emptyForm, currency: localization.defaultCurrency || 'USD' });
     setError('');
     setNotice('');
     setDialogOpen(true);
@@ -684,17 +686,21 @@ export default function AdminConsultationServices() {
 
                 <Grid item xs={12} md={4}>
                   <TextField
+                    select
                     fullWidth
                     label={t('currency')}
                     value={form.currency}
-                    inputProps={{ maxLength: 3 }}
                     onChange={event =>
                       setForm(current => ({
                         ...current,
-                        currency: event.target.value.toUpperCase()
+                        currency: event.target.value
                       }))
                     }
-                  />
+                  >
+                    {[...new Set([...(localization.availableCurrencies || []), form.currency].filter(Boolean))].map(code => (
+                      <MenuItem key={code} value={code}>{code}</MenuItem>
+                    ))}
+                  </TextField>
                 </Grid>
               </Grid>
 

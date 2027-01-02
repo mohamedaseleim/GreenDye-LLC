@@ -29,6 +29,7 @@ import {
 import adminService from '../services/adminService';
 import SanctionsScreeningCard from '../components/SanctionsScreeningCard';
 import { countryName } from '../utils/countries';
+import { formatDate as formatDay, formatDateTime as formatDayAndTime } from '../utils/dateFormat';
 
 const STATUSES = ['pending', 'under_review', 'verified', 'rejected', 'suspended', 'expired', 'revoked'];
 const STATUS_LABELS = {
@@ -61,8 +62,9 @@ const ACTION_COLORS = { approve: 'success', reject: 'inherit', suspend: 'error' 
 export const actionsFor = status => Object.keys(ACTIONS).filter(action => ACTIONS[action].includes(status));
 
 const DELIVERY_LABELS = { remote: 'Remote', onsite: 'On site', hybrid: 'Hybrid' };
-const formatDate = value => (value ? new Date(value).toLocaleDateString('en-US', { dateStyle: 'medium' }) : '');
-const formatDateTime = value => (value ? new Date(value).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+// Accreditation dates are calendar dates; history entries are moments.
+const formatDate = value => (value ? formatDay(value, { dateOnly: true }) : '');
+const formatDateTime = value => (value ? formatDayAndTime(value) : '');
 const errorText = error => error?.response?.data?.message || error?.message || 'Something went wrong';
 const localized = value => (value && typeof value === 'object' ? value.en || value.ar || value.fr || '' : value || '');
 const languageName = code => {

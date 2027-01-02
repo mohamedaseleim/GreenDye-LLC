@@ -6,7 +6,7 @@ const {
   getSettings,
   updateGeneralSettings,
   updateEmailTemplates,
-  updateNotificationSettings,
+  updateAlertSettings,
   updateLocalizationSettings,
   updateComplianceSettings,
   getApiKeys,
@@ -14,6 +14,7 @@ const {
   updateApiKey,
   deleteApiKey,
   regenerateApiKey,
+  getApiKeyUsage,
   testEmailTemplate,
   getPublicSettings
 } = require('../controllers/systemSettingsController');
@@ -36,7 +37,7 @@ router.put('/email-templates', updateEmailTemplates);
 router.post('/email-templates/test', testEmailTemplate);
 
 // Notification settings
-router.put('/notifications', updateNotificationSettings);
+router.put('/alerts', updateAlertSettings);
 
 // Localization settings
 router.put('/localization', updateLocalizationSettings);
@@ -59,5 +60,6 @@ router.route('/api-keys/:keyId')
   .delete(deleteApiKey);
 
 router.post('/api-keys/:keyId/regenerate', regenerateApiKey);
+router.get('/api-keys/:keyId/usage', getApiKeyUsage);
 
 module.exports = router;

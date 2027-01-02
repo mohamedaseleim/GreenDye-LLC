@@ -1,4 +1,5 @@
 const ContactMessage = require('../models/ContactMessage');
+const { alertAdmins } = require('../services/adminAlerts');
 
 const clean = (value) => String(value || '').replace(/[<>]/g, '').trim();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,6 +26,7 @@ exports.createContactMessage = async (req, res, next) => {
       ipAddress: req.ip,
       userAgent: req.get('user-agent') || ''
     });
+    alertAdmins('contactMessage', { name, email, subject });
 
     return res.status(201).json({ success: true, message: 'Message received successfully', data: { id: data._id } });
   } catch (error) { next(error); }

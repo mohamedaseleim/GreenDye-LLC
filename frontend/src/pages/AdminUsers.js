@@ -48,6 +48,7 @@ import {
   getUserRoleColor,
   getUserRoleLabel
 } from '../config/userRoles';
+import { formatDate, formatDateTime } from '../utils/dateFormat';
 
 const AdminUsers = () => {
   const { user } = useAuth();
@@ -382,7 +383,7 @@ const AdminUsers = () => {
                     <BlockIcon color="disabled" />
                   )}
                 </TableCell>
-                <TableCell>{new Date(userData.createdAt).toLocaleDateString()}</TableCell>
+                <TableCell>{formatDate(userData.createdAt)}</TableCell>
                 <TableCell>
                   <Tooltip title="Edit">
                     <IconButton
@@ -655,7 +656,7 @@ const ActivityDialog = ({ open, activities, onClose }) => {
                 <TableRow key={activity._id}>
                   <TableCell>{activity.action}</TableCell>
                   <TableCell>{activity.details}</TableCell>
-                  <TableCell>{new Date(activity.createdAt).toLocaleString()}</TableCell>
+                  <TableCell>{formatDateTime(activity.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

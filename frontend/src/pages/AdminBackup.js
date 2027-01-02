@@ -42,6 +42,7 @@ import {
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import adminService from '../services/adminService';
+import { formatDateTime } from '../utils/dateFormat';
 
 const AdminBackup = () => {
   const [loading, setLoading] = useState(true);
@@ -313,7 +314,7 @@ const AdminBackup = () => {
                       </Box>
                     </TableCell>
                     <TableCell>{formatFileSize(backup.size)}</TableCell>
-                    <TableCell>{new Date(backup.created).toLocaleString()}</TableCell>
+                    <TableCell>{formatDateTime(backup.created)}</TableCell>
                     <TableCell align="right">
                       <IconButton
                         size="small"
@@ -385,7 +386,7 @@ const AdminBackup = () => {
                       </Box>
                     </TableCell>
                     <TableCell>{formatFileSize(exportItem.size)}</TableCell>
-                    <TableCell>{new Date(exportItem.created).toLocaleString()}</TableCell>
+                    <TableCell>{formatDateTime(exportItem.created)}</TableCell>
                     <TableCell align="right">
                       <IconButton
                         size="small"

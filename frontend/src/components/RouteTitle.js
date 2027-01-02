@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { DEFAULT_DESCRIPTION, SITE_NAME, SITE_URL, pageMeta } from '../seo/pages.mjs';
+import { useSiteSettings } from '../contexts/SiteSettingsContext';
 
 const setMeta = (attr, key, value) => {
   const element = document.head.querySelector(`meta[${attr}="${key}"]`);
@@ -26,11 +27,18 @@ const setHeadLink = (selector, create, value) => {
 // set their own, localized title.
 export default function RouteTitle() {
   const { pathname } = useLocation();
+  const { general } = useSiteSettings();
+  // The name and description of Settings > General replace the built-in
+  // ones in the tab title and the default description.
+  const siteName = general.siteName || SITE_NAME;
+  const siteDescription = general.siteDescription || DEFAULT_DESCRIPTION;
 
   useEffect(() => {
     const meta = pageMeta(pathname);
-    const title = meta ? meta.fullTitle : SITE_NAME;
-    const description = meta ? meta.description : DEFAULT_DESCRIPTION;
+    const title = meta
+      ? (meta.fullTitle === SITE_NAME ? siteName : meta.fullTitle.replace(` | ${SITE_NAME}`, ` | ${siteName}`))
+      : siteName;
+    const description = meta && meta.path !== '/' ? meta.description : siteDescription;
     const url = meta ? `${SITE_URL}${meta.path === '/' ? '/' : meta.path}` : null;
 
     document.title = title;
@@ -49,7 +57,7 @@ export default function RouteTitle() {
       tag.setAttribute('property', 'og:url');
       return tag;
     }, url);
-  }, [pathname]);
+  }, [pathname, siteName, siteDescription]);
 
   return null;
 }
