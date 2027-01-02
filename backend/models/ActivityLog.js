@@ -55,6 +55,5 @@ ActivityLogSchema.index({ email: 1, timestamp: -1 });
 ActivityLogSchema.index({ ipAddress: 1, timestamp: -1 });
 ActivityLogSchema.index({ actionType: 1, timestamp: -1 });
 ActivityLogSchema.index({ status: 1, timestamp: -1 });
-ActivityLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7776000 });
 
 module.exports = mongoose.model('ActivityLog', ActivityLogSchema);

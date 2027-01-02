@@ -178,8 +178,6 @@ TrainerSchema.pre('save', function() {
 });
 
 // Create indexes
-TrainerSchema.index({ trainerId: 1 });
-TrainerSchema.index({ user: 1 });
 TrainerSchema.index({ isVerified: 1, isActive: 1 });
 TrainerSchema.index({ applicationStatus: 1 });
 

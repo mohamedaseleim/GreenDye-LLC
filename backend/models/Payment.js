@@ -79,7 +79,6 @@ const PaymentSchema = new mongoose.Schema({
 PaymentSchema.index({ user: 1 });
 PaymentSchema.index({ course: 1 });
 PaymentSchema.index({ status: 1 });
-PaymentSchema.index({ transactionId: 1 });
 PaymentSchema.index({ createdAt: -1 });
 
 // Generate invoice number before saving
