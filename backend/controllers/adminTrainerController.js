@@ -28,7 +28,7 @@ exports.getAllTrainers = async (req, res, next) => {
     const search = String(req.query.search || '').trim().slice(0, 100);
     if (search) {
       const pattern = new RegExp(escapeRegex(search), 'i');
-      const users = await User.find({ $or: [{ name: pattern }, { email: pattern }] }).select('_id').limit(500).lean();
+      const users = await User.find({ $or: [{ name: pattern }, { email: pattern }] }).select('_id').lean();
       query.$or = [{ fullName: pattern }, { trainerId: pattern }, { user: { $in: users.map(user => user._id) } }];
     }
     const [data, total] = await Promise.all([

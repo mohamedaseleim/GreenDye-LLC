@@ -22,7 +22,7 @@ beforeEach(() => {
   chain = { populate: jest.fn(() => chain), sort: jest.fn(() => chain), skip: jest.fn(() => chain), limit: jest.fn(async () => [{ _id: 't1' }]) };
   Trainer.find.mockReturnValue(chain);
   Trainer.countDocuments.mockResolvedValue(45);
-  User.find.mockReturnValue({ select: () => ({ limit: () => ({ lean: async () => [{ _id: 'u1' }] }) }) });
+  User.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'u1' }] }) });
 });
 
 describe('admin trainers list', () => {

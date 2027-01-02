@@ -254,14 +254,11 @@ exports.downloadMedia = async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(String(req.params.id))) return res.status(404).json({ success: false, message: 'Media not found' });
     const media = await Media.findById(req.params.id).lean();
     if (!media) return res.status(404).json({ success: false, message: 'Media not found' });
-    let category;
-    try {
-      category = getMediaCategory(media.category);
-    } catch (error) {
-      return res.status(404).json({ success: false, message: 'Media not found' });
-    }
+    // The stored path says where the file was written; the category can be
+    // edited later without moving the file.
     const root = path.resolve(__dirname, '..', 'uploads');
-    const file = path.resolve(root, category, path.basename(String(media.filename || '')));
+    const stored = String(media.path || '').replace(/^\/+uploads\/+/, '');
+    const file = path.resolve(root, stored || path.join(String(media.category || ''), path.basename(String(media.filename || ''))));
     if (!file.startsWith(`${root}${path.sep}`)) return res.status(404).json({ success: false, message: 'Media not found' });
     try {
       await fs.access(file);

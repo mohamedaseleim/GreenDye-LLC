@@ -93,6 +93,7 @@ const createBackup = async ({ prefix = 'backup-', dir = BACKUP_DIR, now = new Da
   const name = `${prefix}${now.toISOString().replace(/[:.]/g, '-')}`;
   const work = path.join(dir, `${name}.part`);
   const zipPath = path.join(dir, `${name}.zip`);
+  let done = false;
   try {
     await runMongoTool('mongodump', [`--out=${work}`]);
     const check = await checkDump(work, db);
@@ -101,10 +102,16 @@ const createBackup = async ({ prefix = 'backup-', dir = BACKUP_DIR, now = new Da
     const sha256 = await hashFile(zipPath);
     await fsp.writeFile(`${zipPath}.sha256`, `${sha256}  ${name}.zip\n`, { mode: 0o600 });
     const { size } = await fsp.stat(zipPath);
+    done = true;
     return { filename: `${name}.zip`, size, sha256, ...check };
   } finally {
     await fsp.rm(work, { recursive: true, force: true });
     await fsp.rm(`${zipPath}.part`, { force: true });
+    // A backup that did not finish must not be listed as one.
+    if (!done) {
+      await fsp.rm(zipPath, { force: true });
+      await fsp.rm(`${zipPath}.sha256`, { force: true });
+    }
   }
 };
 

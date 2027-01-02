@@ -82,6 +82,17 @@ describe('createBackup', () => {
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 
+  it('removes the backup when its checksum cannot be written', async () => {
+    spawn.mockImplementation(fakeTool());
+    const realWrite = fs.promises.writeFile;
+    const spy = jest.spyOn(fs.promises, 'writeFile').mockImplementation((file, ...rest) => (
+      String(file).endsWith('.sha256') ? Promise.reject(new Error('ENOSPC: no space left on device')) : realWrite(file, ...rest)
+    ));
+    await expect(backup.createBackup({ dir, db: db() })).rejects.toThrow('ENOSPC');
+    spy.mockRestore();
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
   it('needs a connection string', async () => {
     delete process.env.MONGODB_URI;
     await expect(backup.createBackup({ dir, db: db() })).rejects.toThrow('MONGODB_URI is not set');

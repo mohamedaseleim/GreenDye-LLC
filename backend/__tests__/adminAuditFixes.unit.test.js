@@ -84,11 +84,17 @@ describe('media download', () => {
     expect(res.headers['Cache-Control']).toBe('private, no-store');
   });
 
+  it('finds the file where it was written, even after its category was changed', async () => {
+    const res = await download({ _id: id, category: 'course', path: `/uploads/general/${name}`, filename: name, originalName: 'x' });
+    expect(res.download).toHaveBeenCalledWith(path.join(folder, name), 'x');
+  });
+
   it('never leaves the uploads folder, whatever the record says', async () => {
     const res = await download({ _id: id, category: 'general', filename: `../../${name}`, originalName: 'x' });
     expect(res.download).toHaveBeenCalledWith(path.join(folder, name), 'x');
-    const bad = await download({ _id: id, category: '../private', filename: name });
+    const bad = await download({ _id: id, path: '/uploads/../../package.json', filename: name });
     expect(bad.download).not.toHaveBeenCalled();
+    expect(bad.statusCode).toBe(404);
   });
 
   it('says so when the record or its file is missing', async () => {
