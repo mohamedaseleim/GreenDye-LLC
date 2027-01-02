@@ -77,7 +77,7 @@ const AdminSettings = () => {
           {activeTab === 2 && <AlertsTab initial={settings.alerts} contactEmail={settings.general?.contactEmail} onSaved={update('alerts')} />}
           {activeTab === 3 && <LocalizationTab initial={settings.localization} currencies={settings.currencies} onSaved={update('localization')} />}
           {activeTab === 4 && <PartnerApiTab />}
-          {activeTab === 5 && <ComplianceTab initial={settings.compliance} />}
+          {activeTab === 5 && <ComplianceTab initial={settings.compliance} onSaved={update('compliance')} />}
         </Box>
       </Paper>
     </Container>

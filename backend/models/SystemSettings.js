@@ -237,9 +237,13 @@ const plain = value => (value && typeof value.toObject === 'function' ? value.to
 // they are used until the same field is saved in General.
 SystemSettingsSchema.statics.generalFor = (settings, contactPage = {}) => {
   const general = plain(settings?.general);
-  const legacy = general.contactDetailsSaved ? {} : plain(contactPage);
+  // Until General is saved with them, the contact details are the ones
+  // visitors saw (Content settings), then General's own ones only, empty
+  // values included.
+  const saved = Boolean(general.contactDetailsSaved);
+  const legacy = saved ? {} : plain(contactPage);
   const text = value => String(value || '').trim();
-  const pick = (own, old) => text(own) || text(old);
+  const pick = (own, old) => (saved ? text(own) : (text(old) || text(own)));
   const social = plain(general.socialMedia);
   const oldSocial = plain(legacy.socialMedia);
   return {

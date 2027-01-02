@@ -4,6 +4,7 @@
 // are used, so an email never waits for it.
 const mongoose = require('mongoose');
 const SystemSettings = require('../models/SystemSettings');
+const ContentSettings = require('../models/ContentSettings');
 const { normalizeLanguage } = require('../utils/emailTemplates');
 
 const DEFAULT_SITE_NAME = 'GreenDye for Training and Consultancy';
@@ -20,9 +21,13 @@ const defaults = () => ({
   connected: false
 });
 
-const fromDocument = settings => ({
+// content: the Content settings record, whose contact details are used
+// until General is saved with them (the same rule as the site's pages).
+const fromDocument = (settings, content = {}) => ({
   siteName: String(settings?.general?.siteName || '').trim() || DEFAULT_SITE_NAME,
-  contactEmail: String(settings?.general?.contactEmail || '').trim(),
+  contactEmail: SystemSettings.generalFor
+    ? SystemSettings.generalFor(settings, { ...(content?.contactPage || {}), socialMedia: content?.socialMedia || {} }).contactEmail
+    : String(settings?.general?.contactEmail || '').trim(),
   defaultLanguage: normalizeLanguage(settings?.localization?.defaultLanguage),
   emails: settings?.emails && typeof settings.emails === 'object' ? settings.emails : {},
   alerts: SystemSettings.alertSettings ? SystemSettings.alertSettings(settings) : {},
@@ -34,7 +39,11 @@ const loadSiteSettings = async ({ fresh = false } = {}) => {
   if (!fresh && cached && Date.now() - cachedAt < CACHE_MS) return cached;
   try {
     // Read only: an email never creates the settings record.
-    cached = fromDocument((await SystemSettings.findOne().lean()) || {});
+    const [settings, content] = await Promise.all([
+      SystemSettings.findOne().lean(),
+      ContentSettings.findOne().select('contactPage socialMedia').lean()
+    ]);
+    cached = fromDocument(settings || {}, content || {});
     cachedAt = Date.now();
     return cached;
   } catch (_error) {

@@ -10,6 +10,7 @@ import { SiteSettingsProvider } from '../contexts/SiteSettingsContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import Header from '../components/Header';
 import { formatDate, formatDateTime } from '../utils/dateFormat';
+import AdminProposals from '../pages/AdminProposals';
 
 jest.mock('../services/apiClient', () => ({ get: jest.fn() }));
 jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, user: null, logout: jest.fn() }) }));
@@ -51,6 +52,18 @@ describe('languages', () => {
     serve(settings({ localization: { defaultLanguage: 'ar' } }));
     render(<LanguageProvider><Current /></LanguageProvider>);
     await waitFor(() => expect(screen.getByTestId('language')).toHaveTextContent('ar'));
+  });
+
+  it('follow a new default when the visitor never picked one', async () => {
+    serve(settings({ localization: { defaultLanguage: 'ar' } }));
+    const first = render(<LanguageProvider><Current /></LanguageProvider>);
+    await waitFor(() => expect(screen.getByTestId('language')).toHaveTextContent('ar'));
+    first.unmount();
+    resetPublicSettings();
+    serve(settings({ localization: { defaultLanguage: 'fr' } }));
+    render(<LanguageProvider><Current /></LanguageProvider>);
+    await waitFor(() => expect(screen.getByTestId('language')).toHaveTextContent('fr'));
+    expect(window.localStorage.getItem('languageChosen')).toBe('0');
   });
 
   it('keep the language a visitor picked', async () => {
@@ -101,5 +114,13 @@ describe('dates', () => {
     expect(formatDate('2027-03-15T12:00:00Z', { language: 'ar', dateOnly: true })).toMatch(/15/);
     expect(formatDate('')).toBe('');
     expect(formatDate('not a date')).toBe('');
+  });
+});
+
+describe('currencies', () => {
+  it('start a new proposal in the default currency, also when the settings arrive after the page', async () => {
+    serve(settings({ localization: { defaultCurrency: 'EUR', availableCurrencies: ['USD', 'EUR'] } }));
+    render(<SiteSettingsProvider><AdminProposals /></SiteSettingsProvider>);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Currency/ })).toHaveTextContent('EUR'));
   });
 });

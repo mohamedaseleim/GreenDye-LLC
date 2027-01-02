@@ -111,3 +111,12 @@ describe('batch verification', () => {
     expect((await batch(Array.from({ length: partner.MAX_BATCH + 1 }, (_, i) => `CERT-${i}`))).body.code).toBe('TOO_MANY');
   });
 });
+
+describe('rate limits', () => {
+  it('leave the partner API out of the site-wide limit (it has its own per address and per key)', () => {
+    const server = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
+    expect(server).toContain("skip:req=>req.originalUrl.startsWith('/api/partner/')");
+    const routes = require('fs').readFileSync(require('path').join(__dirname, '..', 'routes', 'partnerRoutes.js'), 'utf8');
+    expect(routes).toContain('router.use(perAddress, partnerAuth, perKey)');
+  });
+});

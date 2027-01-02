@@ -24,7 +24,17 @@ export default function AdminProposals() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState(emptyForm);
-  const set = key => e => setForm({ ...form, [key]: e.target.value });
+  const [currencyPicked, setCurrencyPicked] = useState(false);
+  const set = key => e => {
+    if (key === 'currency') setCurrencyPicked(true);
+    setForm({ ...form, [key]: e.target.value });
+  };
+  // The settings can arrive after the page: the default currency follows
+  // them until the administrator picks one.
+  const defaultCurrency = localization.defaultCurrency || 'USD';
+  useEffect(() => {
+    if (!currencyPicked) setForm(current => ({ ...current, currency: defaultCurrency }));
+  }, [defaultCurrency, currencyPicked]);
 
   const load = () => Promise.all([
     apiClient.get(`${BASE}/api/consulting-operations/proposals`, cfg()),
@@ -85,7 +95,7 @@ export default function AdminProposals() {
           <TextField label={t('proposalTaxRate')} type="number" inputProps={{ min: 0, max: 100, step: '0.01' }} value={form.taxRate} onChange={set('taxRate')} />
           <TextField label={t('proposalDiscount')} type="number" inputProps={{ min: 0, step: '0.01' }} value={form.discount} onChange={set('discount')} />
           <TextField select label={t('proposalCurrency')} value={form.currency} onChange={set('currency')} sx={{ minWidth: 120 }}>
-            {[...new Set([...currencies, form.currency])].map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+            {(currencies.includes(form.currency) ? currencies : [...currencies, form.currency]).map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}
           </TextField>
         </Stack>
         <Button type="submit" variant="contained" disabled={saving || !requests.length}>{t('saveProposal')}</Button>

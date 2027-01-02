@@ -1,13 +1,14 @@
 jest.mock('../services/siteSettings', () => ({ loadSiteSettings: jest.fn() }));
 jest.mock('../services/emailService', () => ({
   sendEmail: jest.fn(async () => ({ success: true })),
-  createEmailTemplate: (content, options) => `<html lang="${options.language}">${content}</html>`
+  createEmailTemplate: (content, options) => `<html lang="${options.language}"><title>${options.title}</title>${content}</html>`
 }));
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 
 const { loadSiteSettings } = require('../services/siteSettings');
 const { sendEmail } = require('../services/emailService');
 const { sendAdminAlert } = require('../services/adminAlerts');
+const { buildTemplateEmail } = require('../services/templateEmail');
 
 const site = (alerts = {}, extra = {}) => ({
   connected: true,
@@ -56,5 +57,14 @@ describe('admin alerts', () => {
     loadSiteSettings.mockResolvedValue({ connected: false });
     await expect(sendAdminAlert('contactMessage', {})).resolves.toEqual({ sent: false, reason: 'no_settings' });
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('template emails', () => {
+  it('escape a subject in the HTML title and keep it plain in the Subject', () => {
+    const overrides = { adminContactMessage: { en: { subject: '</title><p>x</p> {{subject}}' } } };
+    const email = buildTemplateEmail('adminContactMessage', { to: 'a@x.example', language: 'en', values: { subject: 'Hi' }, overrides }, site());
+    expect(email.subject).toBe('</title><p>x</p> Hi');
+    expect(email.html).not.toContain('<p>x</p>');
   });
 });

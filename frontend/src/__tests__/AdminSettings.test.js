@@ -157,6 +157,20 @@ describe('language and region', () => {
   });
 });
 
+describe('compliance', () => {
+  it('keeps the saved list when the administrator comes back to the tab', async () => {
+    adminService.updateComplianceSettings = jest.fn().mockResolvedValue({ data: { restrictedCountries: [], reviewedAt: '2027-01-02T10:00:00Z' } });
+    await openTab('Compliance');
+    expect(screen.getByText(/1 countries excluded/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Compliance Settings' }));
+    await waitFor(() => expect(adminService.updateComplianceSettings).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText(/0 countries excluded/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Compliance' }));
+    expect(screen.getByText(/0 countries excluded/)).toBeInTheDocument();
+  });
+});
+
 describe('partner API', () => {
   it('shows a new key once, with a copy button', async () => {
     adminService.createApiKey.mockResolvedValue({ data: { _id: 'k1', name: 'Ministry', key: 'gdk_secret_value_shown_once_1234567890abcdef', permissions: ['certificates:verify'] } });

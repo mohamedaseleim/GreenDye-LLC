@@ -3,6 +3,7 @@
 const { sendEmail, createEmailTemplate } = require('./emailService');
 const { renderEmail, normalizeLanguage } = require('../utils/emailTemplates');
 const { loadSiteSettings } = require('./siteSettings');
+const { escapeHtml } = require('../utils/html');
 
 // Builds the email without sending it (used by the test email as well).
 const buildTemplateEmail = (key, { to, language, values = {}, link, overrides }, site) => {
@@ -11,7 +12,8 @@ const buildTemplateEmail = (key, { to, language, values = {}, link, overrides },
   return {
     to,
     subject: email.subject,
-    html: createEmailTemplate(email.html, { title: email.subject, language: email.language, siteName: site.siteName }),
+    // The subject is plain text: escaped for the HTML <title>.
+    html: createEmailTemplate(email.html, { title: escapeHtml(email.subject), language: email.language, siteName: site.siteName }),
     text: email.text,
     fromName: site.siteName
   };

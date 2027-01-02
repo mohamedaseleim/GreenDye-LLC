@@ -12,6 +12,7 @@ export const useLanguage = () => {
   return value;
 };
 
+// '1': the visitor picked the language; '0': it was set automatically.
 const CHOSEN_KEY = 'languageChosen';
 
 const read = key => {
@@ -23,8 +24,7 @@ const write = (key, value) => {
 
 // Settings > Localization: the language a new visitor starts with, and the
 // languages offered. A visitor who picked a language keeps it while it is
-// offered. (Before the choice was recorded, any language other than English
-// in the browser was a choice.)
+// offered; a language set automatically follows the default.
 const languageOptions = settings => {
   const localization = settings?.localization || {};
   const available = (localization.availableLanguages || SUPPORTED_LANGUAGES).filter(code => SUPPORTED_LANGUAGES.includes(code));
@@ -32,11 +32,20 @@ const languageOptions = settings => {
   return { available: available.length ? available : SUPPORTED_LANGUAGES, fallback };
 };
 
+// Older versions kept only 'language', where anything but English was the
+// visitor's choice. Read once, then recorded in CHOSEN_KEY.
+const visitorChose = () => {
+  const marker = read(CHOSEN_KEY);
+  if (marker === '1' || marker === '0') return marker === '1';
+  const stored = read('language');
+  const chosen = Boolean(stored && stored !== 'en');
+  write(CHOSEN_KEY, chosen ? '1' : '0');
+  return chosen;
+};
+
 const startingLanguage = (settings, current) => {
   const { available, fallback } = languageOptions(settings);
-  const stored = read('language');
-  const chosen = read(CHOSEN_KEY) === '1' || (stored && stored !== 'en');
-  const wanted = chosen ? normalizeLanguage(current || stored) : fallback;
+  const wanted = visitorChose() ? normalizeLanguage(current || read('language')) : fallback;
   return available.includes(wanted) ? wanted : (available.includes(fallback) ? fallback : available[0]);
 };
 

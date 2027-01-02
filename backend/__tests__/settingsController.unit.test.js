@@ -102,6 +102,14 @@ describe('settings page', () => {
   });
 });
 
+describe('contact details before General is saved', () => {
+  it('are the ones visitors saw, even where General holds another value', async () => {
+    SystemSettings.getSettings.mockResolvedValue(stored({ general: { siteName: 'GreenDye', contactEmail: 'support@greendye.org', contactPhone: '+15550000000', socialMedia: {} } }));
+    const { res } = await call(controller.getPublicSettings);
+    expect(res.body.data.general).toMatchObject({ contactEmail: 'admin@greendye.org', contactPhone: '+15059908818' });
+  });
+});
+
 describe('general settings', () => {
   const valid = { siteName: 'GreenDye', contactEmail: 'Info@GreenDye.org', contactPhone: '+1 505 990 8818', socialMedia: { facebook: 'https://facebook.com/greendye' } };
 

@@ -8,11 +8,11 @@ import adminService from '../../services/adminService';
 import { reportError } from '../../services/errorReporter';
 import { countryName, countryOptions } from '../../utils/countries';
 import { formatDate } from '../../utils/dateFormat';
-import { resetPublicSettings } from '../../services/publicSettings';
+import { loadPublicSettings } from '../../services/publicSettings';
 
 // The countries the company does not serve, their quarterly review, the
 // refusal counts and the sanctions screening runs.
-export default function ComplianceTab({ initial }) {
+export default function ComplianceTab({ initial, onSaved = () => {} }) {
   const [restrictedCountries, setRestrictedCountries] = useState(initial?.restrictedCountries || []);
   const [complianceReviewedAt, setComplianceReviewedAt] = useState(initial?.reviewedAt || null);
   const [complianceNote, setComplianceNote] = useState('');
@@ -22,11 +22,15 @@ export default function ComplianceTab({ initial }) {
     try {
       setSaving(true);
       const response = await adminService.updateComplianceSettings({ restrictedCountries, note: complianceNote.trim() });
-      setRestrictedCountries(response.data?.restrictedCountries || restrictedCountries);
-      setComplianceReviewedAt(response.data?.reviewedAt || new Date().toISOString());
+      const countries = response.data?.restrictedCountries || restrictedCountries;
+      const reviewedAt = response.data?.reviewedAt || new Date().toISOString();
+      setRestrictedCountries(countries);
+      setComplianceReviewedAt(reviewedAt);
       setComplianceNote('');
-      // The forms read the list from the public settings.
-      resetPublicSettings();
+      onSaved({ restrictedCountries: countries, reviewedAt });
+      // The forms read the list from the public settings; the current copy
+      // stays in use until the new one arrives.
+      loadPublicSettings({ fresh: true });
       toast.success('Compliance settings saved successfully');
     } catch (error) {
       reportError('frontend.error', error);
@@ -41,8 +45,10 @@ export default function ComplianceTab({ initial }) {
     try {
       setSaving(true);
       const response = await adminService.recordComplianceReview(complianceNote.trim());
-      setComplianceReviewedAt(response.data?.reviewedAt || new Date().toISOString());
+      const reviewedAt = response.data?.reviewedAt || new Date().toISOString();
+      setComplianceReviewedAt(reviewedAt);
       setComplianceNote('');
+      onSaved({ restrictedCountries, reviewedAt });
       toast.success('Review recorded');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to record the review');

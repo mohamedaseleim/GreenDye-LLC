@@ -25,11 +25,18 @@ const emailLink = link => {
 // The notification email (template "notification" of Settings > Email
 // templates). Title and message are plain text, so they are escaped rather
 // than inserted as markup; only http(s) links get a button.
-const notificationEmailHtml = ({ title, message, link, language, overrides, siteName = DEFAULT_SITE_NAME }) => {
+// Rendered once, so the subject, the HTML and the plain text all follow the
+// administrator's template.
+const buildNotificationEmail = ({ title, message, link, language, overrides, siteName = DEFAULT_SITE_NAME }) => {
   const href = emailLink(link);
   const email = renderEmail('notification', language, { title, message, siteName }, { overrides, link: href || undefined });
-  return createEmailTemplate(email.html, { title: escapeHtml(email.subject), language: email.language, siteName });
+  return {
+    subject: email.subject,
+    html: createEmailTemplate(email.html, { title: escapeHtml(email.subject), language: email.language, siteName }),
+    text: email.text
+  };
 };
+const notificationEmailHtml = options => buildNotificationEmail(options).html;
 
 // Initialize Firebase Admin for push notifications
 // (modular API: firebase-admin 14 removed the old admin.* namespace).
@@ -284,20 +291,15 @@ async function sendEmailNotification(notification) {
     const emailTitle = notification.title.get(language) || notification.title.get('en');
     const emailMessage = notification.message.get(language) || notification.message.get('en');
 
-    const result = await sendEmail({
-      to: user.email,
-      subject: emailTitle,
-      html: notificationEmailHtml({
-        title: emailTitle,
-        message: emailMessage,
-        link: notification.link,
-        language,
-        overrides: site.emails,
-        siteName: site.siteName
-      }),
-      text: [emailTitle, emailMessage].join('\n\n'),
-      fromName: site.siteName
+    const email = buildNotificationEmail({
+      title: emailTitle,
+      message: emailMessage,
+      link: notification.link,
+      language,
+      overrides: site.emails,
+      siteName: site.siteName
     });
+    const result = await sendEmail({ to: user.email, ...email, fromName: site.siteName });
     if (!result.success) return;
     notification.emailSent = true;
     notification.emailSentAt = Date.now();
@@ -370,4 +372,5 @@ exports.createNotificationUtil = async (userId, type, titleObj, messageObj, data
   }
 };
 exports.notificationEmailHtml = notificationEmailHtml;
+exports.buildNotificationEmail = buildNotificationEmail;
 exports.sendPushNotification = sendPushNotification;
